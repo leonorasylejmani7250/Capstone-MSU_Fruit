@@ -77,7 +77,7 @@ F1 of every detector in front of each fine-tuned SAM 3, with the detector's own 
 | SAM 2.1 base_plus, pretrained | — | box | 88.3 | 83.2 | 93.4 |
 | SAM 2.1 base_plus, fine-tuned on our clips | v1 | box | 85.9 | 80.2 | 91.7 |
 | SAM 2.1 base_plus, fine-tuned on our clips | v2 | box | 85.2 | 79.4 | 91.0 |
-| SAM 2.1 base_plus, fine-tuned on our clips | v2 | click | 74.6 | 66.8 | 82.4 |
+| SAM 2.1 base_plus, fine-tuned on our clips | v2 | click | 74.6 | 66.7 | 82.4 |
 | SAM 2.1 base_plus, fine-tuned on our clips | v1 | click | 74.0 | 66.1 | 81.8 |
 | SAM 2.1 base_plus, pretrained | — | click | 66.8 | 58.3 | 75.4 |
 
