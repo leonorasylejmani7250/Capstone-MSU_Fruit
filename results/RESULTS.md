@@ -2,7 +2,7 @@
 
 **Short version:** SAM 3 fine-tuned on our labelled clips is the best model that works without a person, at F1 69.6, up from 54.4 for SAM 3 as Meta released it. A YOLO detector in front of fine-tuned SAM 3 comes within two points of that (67.6). The second training round (`v2`, 32 labelled clips where `v1` had 1) made every automatic model more precise and lifted the YOLO detectors in front of SAM 3 by 12 to 14 points. Even the best model finds only about 60% of the grape clusters in any one frame, and almost every automatic model counts too few.
 
-The numbers come from [`leaderboard_val.csv`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v2/leaderboard_val.csv) on the [`grapes_v2` release](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v2) (training round `grapes_v2`, November 2026). This page is written by hand from that file, so a new training round needs a new release and an update here.
+The numbers come from [`leaderboard_val.csv`](leaderboard_val.csv) in this folder, the table of training round `grapes_v2` (November 2026). The same file is on the [`grapes_v2` release](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v2). The figures are drawn from it by [`make_figures.py`](make_figures.py). The tables and the text are written by hand, so a new training round needs an update here ([`README.md`](README.md)).
 
 ## The test
 
@@ -15,6 +15,8 @@ The numbers come from [`leaderboard_val.csv`](https://github.com/leonorasylejman
 
 ## Automatic models
 
+![F1 of each automatic model, as bars from best to worst, coloured by training round](figures/f1.png)
+
 | Model | Round | F1 | Precision % | Recall % | Clusters found (of 522) | Count error / frame | Count bias / frame |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | SAM 3, fine-tuned | v2 | 69.6 | 85.3 | 58.7 | 411 | 9.0 | −8.9 |
@@ -26,6 +28,9 @@ The numbers come from [`leaderboard_val.csv`](https://github.com/leonorasylejman
 | Our YOLO → fine-tuned SAM 3 | v2 | 64.8 | 72.7 | 58.4 | 457 | 7.3 | −5.6 |
 | YOLO26 (WGISD only) → pretrained SAM 2.1 | — | 62.3 | 89.0 | 47.9 | 297 | 13.4 | −13.2 |
 | SAM 3, as released | — | 54.4 | 80.2 | 41.1 | 294 | 14.0 | −13.9 |
+| YOLO26 (WGISD, then our clips) → fine-tuned SAM 3 | v1 | 54.1 | 56.9 | 51.5 | 529 | 9.1 | −2.7 |
+| Our YOLO → fine-tuned SAM 3 | v1 | 53.0 | 48.9 | 57.9 | 696 | 13.2 | +5.3 |
+| YOLO11 (WGISD, then our clips) → fine-tuned SAM 3 | v1 | 52.1 | 59.7 | 46.3 | 462 | 10.3 | −6.4 |
 | SAM 3.1, as released | — | 51.7 | 79.7 | 38.3 | 245 | 14.9 | −14.9 |
 | Our YOLO alone | v1 | 34.0 | 72.7 | 22.2 | 644 | 21.0 | −19.9 |
 | YOLO26 (WGISD, then our clips) alone | v2 | 33.5 | 87.5 | 20.7 | 449 | 21.9 | −21.8 |
@@ -54,6 +59,20 @@ What the columns mean:
 - **Count error / frame:** the average gap between the model's count and the labelled count in a frame, whichever way it's off.
 - **Count bias / frame:** the same gap keeping its sign, so too many in one frame cancels too few in another. Negative means the model counts too few on average.
 
+### The same columns as pictures
+
+Precision and recall of every model. A model is better the further it sits up and to the right, and the curved lines join the points with the same F1.
+
+![Precision against recall of each automatic model, with lines of equal F1 and an arrow from each model's first round to its second](figures/precision_recall.png)
+
+The same two numbers as clusters in an average frame. The blue bar is what a model finds of the 28.6 labelled clusters, the pale part is what it misses, and the orange bar is its marks that match no labelled cluster.
+
+![For each automatic model, the clusters found, missed and wrongly marked in an average frame](figures/marks_per_frame.png)
+
+The three count columns.
+
+![Count bias per frame, count error per frame and tracks over the clips of each automatic model](figures/counting.png)
+
 ## Which YOLO works best in front of fine-tuned SAM 3
 
 F1 of every detector in front of each fine-tuned SAM 3, with the detector's own F1 for comparison. The last row is SAM 3 finding the clusters itself from the text prompt.
@@ -70,6 +89,10 @@ F1 of every detector in front of each fine-tuned SAM 3, with the detector's own 
 | YOLO11 (WGISD only) | — | 47.4 | 47.4 | 17.7 |
 | No detector (text prompt) | | 67.6 | 69.6 | |
 
+![F1 of each detector alone and in front of each SAM model, as a grid of numbers](figures/detectors.png)
+
+The figure also has the two lines the table leaves out: YOLOE, and the one detector that was run in front of pretrained SAM 2.1.
+
 ## Prompted models (SAM 2.1 given a person's box or click)
 
 | Model | Round | Prompt | J&F | J | F |
@@ -82,6 +105,8 @@ F1 of every detector in front of each fine-tuned SAM 3, with the detector's own 
 | SAM 2.1 base_plus, pretrained | — | click | 66.8 | 58.3 | 75.4 |
 
 **J&F** (0–100) is the average of **J**, how much each mask overlaps the labelled mask, and **F**, how closely its outline follows the labelled outline. Higher is better.
+
+![J&F, J and F of SAM 2.1 given a box or one click, pretrained and fine-tuned in each round](figures/prompted.png)
 
 ## Round `v1` against round `v2`
 
@@ -101,10 +126,12 @@ Each model in both rounds. A chain has both of its models from the same round.
 | SAM 3.1, text prompt | 64.8 | 65.1 | +0.3 | 71.8 → 84.0 | 59.1 → 53.2 | −5.1 → −10.5 |
 | YOLO26 (WGISD, then our clips) → SAM 3 | 54.1 | 67.6 | +13.5 | 56.9 → 75.4 | 51.5 → 61.3 | −2.7 → −5.3 |
 | YOLO11 (WGISD, then our clips) → SAM 3 | 52.1 | 66.3 | +14.2 | 59.7 → 75.7 | 46.3 → 58.9 | −6.4 → −6.4 |
-| Our YOLO → SAM 3 | 53.0 | 64.8 | +11.8 | 48.9 → 72.7 | 57.9 → 58.4 | 5.3 → −5.6 |
+| Our YOLO → SAM 3 | 53.0 | 64.8 | +11.8 | 48.9 → 72.7 | 57.9 → 58.4 | +5.3 → −5.6 |
 | YOLO26 (WGISD, then our clips) alone | 17.5 | 33.5 | +16.0 | 75.8 → 87.5 | 9.9 → 20.7 | −24.9 → −21.8 |
 | YOLO11 (WGISD, then our clips) alone | 15.5 | 27.4 | +11.9 | 76.5 → 89.4 | 8.6 → 16.2 | −25.4 → −23.4 |
 | Our YOLO alone | 34.0 | 31.5 | −2.5 | 72.7 → 87.6 | 22.2 → 19.2 | −19.9 → −22.3 |
+
+![F1, precision and recall of each model in round v1 and in round v2](figures/rounds.png)
 
 SAM 2.1 with a person's prompt (J&F): box 85.9 → 85.2, click 74.0 → 74.6.
 
@@ -132,16 +159,17 @@ SAM 2.1 with a person's prompt (J&F): box 85.9 → 85.2, click 74.0 → 74.6.
 - **13 of the 32 training clips have no labelled clusters.** Whether those views really show none is worth checking with whoever labelled them, before the next round.
 - **The SAM 2.1 box rows read high.** 11 of the 12 val clips were labelled with SAM 2.1's help, so SAM 2.1 is partly being compared with its own outlines.
 - **The YOLO models trained on our clips are slightly favoured.** Their training picked its best epoch by scoring on these same val clips.
-- **These are counts per frame, not per vine row.** Whole-video counts are the other result of the workflow, `data/results/cluster_counts_by_video.csv` ([README.md](README.md), step 5).
+- **These are counts per frame, not per vine row.** Whole-video counts are the other result of the workflow, `data/results/cluster_counts_by_video.csv` ([`../README.md`](../README.md), step 5).
 - **Speed is left out.** The CSV's `sec / frame` for the SAM 3 and SAM 3.1 rows only times reading masks saved earlier.
 
 ## Where the numbers come from
 
-The scores are in `leaderboard_val.csv` on the [`grapes_v2` release](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v2). On the HPCC the same table is `data/results/leaderboard_val.csv`, and `leaderboard_val_details.csv` beside it has the counts per clip and frame. The first round's table, scored on its 5 val clips, is on the [`grapes_v1` release](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v1).
+The scores are in [`leaderboard_val.csv`](leaderboard_val.csv) in this folder and on the [`grapes_v2` release](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v2). On the HPCC the same table is `data/results/leaderboard_val.csv`, and `leaderboard_val_details.csv` beside it has the counts per clip and frame. The first round's table, scored on its 5 val clips, is on the [`grapes_v1` release](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v1).
 
-- **Scoring the models again:** [`sam2_pipeline/README.md`, step 4](sam2_pipeline/README.md#4-the-leaderboard). It needs the val clips and their labels, which aren't in this repository ([`data/README.md`](data/README.md)).
-- **Adding a SAM 3 or SAM 3.1 model to the table:** its guide ([`sam3_pipeline/README.md`](sam3_pipeline/README.md), [`sam3_1_pipeline/README.md`](sam3_1_pipeline/README.md)) first writes the model's masks for the val clips, then runs the same step.
-- **Getting the fine-tuned SAM 3 models:** the `v2` model is on the `grapes_v2` release and the `v1` model on the `grapes_v1` release, each in two parts. [`sam3_pipeline/model/README.md`](sam3_pipeline/model/README.md#using-a-shared-model) has the block that downloads, joins and checks them. They are shared under Meta's SAM License, which is on each release as `SAM_LICENSE.txt`.
+- **Drawing the figures again:** [`README.md`](README.md) in this folder.
+- **Scoring the models again:** [`../sam2_pipeline/README.md`, step 4](../sam2_pipeline/README.md#4-the-leaderboard). It needs the val clips and their labels, which aren't in this repository ([`../data/README.md`](../data/README.md)).
+- **Adding a SAM 3 or SAM 3.1 model to the table:** its guide ([`../sam3_pipeline/README.md`](../sam3_pipeline/README.md), [`../sam3_1_pipeline/README.md`](../sam3_1_pipeline/README.md)) first writes the model's masks for the val clips, then runs the same step.
+- **Getting the fine-tuned SAM 3 models:** the `v2` model is on the `grapes_v2` release and the `v1` model on the `grapes_v1` release, each in two parts. [`../sam3_pipeline/model/README.md`](../sam3_pipeline/model/README.md#using-a-shared-model) has the block that downloads, joins and checks them. They are shared under Meta's SAM License, which is on each release as `SAM_LICENSE.txt`.
 - When the val labels change, the leaderboard drops its earlier rows, so every row in the file is scored on the same clips and labels.
 
 <details>

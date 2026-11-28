@@ -66,7 +66,7 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/count_rows.sh
 ```
 
-Steps 4 and 5 submit batch jobs and return at once; `squeue --me` lists the jobs until they are done. Two results come out, both in `data/results/`: `leaderboard_val.csv` (how good each model is on our labelled clips) and `cluster_counts_by_video.csv` (each model's cluster total for each video). [`RESULTS.md`](RESULTS.md) has the leaderboard of the latest training round, with every row and column explained.
+Steps 4 and 5 submit batch jobs and return at once; `squeue --me` lists the jobs until they are done. Two results come out, both in `data/results/`: `leaderboard_val.csv` (how good each model is on our labelled clips) and `cluster_counts_by_video.csv` (each model's cluster total for each video). [`results/RESULTS.md`](results/RESULTS.md) has the leaderboard of the latest training round, with every row and column explained and a figure for each part.
 
 ## The pipelines
 
@@ -87,7 +87,6 @@ One folder per model, one shared `data/` folder. Each folder's README has that p
 ```
 Capstone-MSU_Fruit/
 ├── LABELLING.md       how to label clips
-├── RESULTS.md         the leaderboard of the latest training round, explained
 ├── data/              everything the pipelines read and write (data/README.md)
 │   ├── get_wgisd.py   fetches the public WGISD grape dataset into wgisd/ (not in git)
 │   ├── wgisd_yolo/    WGISD as YOLO labels, with the 27 test photos (in git)
@@ -96,6 +95,7 @@ Capstone-MSU_Fruit/
 │   ├── predictions/   every model's masks on the clips, what the leaderboard scores
 │   └── results/       the leaderboard, the cluster counts, then sam2/ sam3/ sam3_1/ yolo26/ yolo11/
 ├── reproducibility/   every guide as one file, pinned to a commit (README.md, "Reproducibility")
+├── results/           the latest training round, explained: RESULTS.md, its table, its figures (results/README.md)
 ├── sam2_pipeline/     code, install guide, environment, model/
 ├── sam3_pipeline/     code, guide, model/
 ├── sam3_1_pipeline/   the same scripts for SAM 3.1
@@ -104,7 +104,7 @@ Capstone-MSU_Fruit/
 └── hpcc/              setup.sh, run_all.sh, count_rows.sh: the workflow as HPCC batch jobs
 ```
 
-Three rules: code lives in `<pipeline>/`; everything it reads or writes lives in `data/`; `<pipeline>/model/` holds the model that pipeline ships.
+Three rules: code lives in `<pipeline>/`; everything it reads or writes lives in `data/`; `<pipeline>/model/` holds the model that pipeline ships. `results/` stands outside them: it keeps the latest round's table and figures in git, with the script that draws them.
 
 ## Reproducibility
 
