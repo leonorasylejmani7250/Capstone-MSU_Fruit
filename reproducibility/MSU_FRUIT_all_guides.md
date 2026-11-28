@@ -1,5 +1,5 @@
 # MSU FRUIT: HPCC instructions, labelling guide and pipeline guide
-The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `1aa5f5c`) as one file, in this order:
+The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `4da03ad`) as one file, in this order:
 
 1. [HPCC instructions](#hpcc-instructions): the whole workflow on the MSU HPCC, from logging in to the cluster counts
 2. [Labelling guide](#labelling-guide)
@@ -37,17 +37,15 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/setup.sh
 ```
 
-The first line copies this repository into your HPCC home folder; `--filter=blob:none` leaves the old versions of files on GitHub, which keeps the download small. `hpcc/setup.sh` then gets your HPCC account ready for the pipelines. It runs on the HPCC only: nothing is installed or changed on your own computer. It takes 30 to 60 minutes, prints each step as it starts, and ends with `Next: LABELLING.md`.
+The first line copies this repository into your HPCC home folder; `--filter=blob:none` leaves the old versions of files on GitHub, which keeps the download small. `hpcc/setup.sh` then gets your HPCC account ready for the pipelines. It runs on the HPCC only: nothing is installed or changed on your own computer. It takes one to one and a half hours, prints each step as it starts, and ends with `Next: LABELLING.md`.
 
-It does five things, in this order:
+It does three things, in this order:
 
 1. **Shared data.** `data/videos`, `data/dataset` and `data/wgisd` become links to the folders of the same names in `/mnt/research/MSU-Fruit`, so the team has one copy of the video, one set of clips and labels and one copy of the public WGISD dataset. Videos or clips already in the clone move there first. Everything else in `data/` stays in the clone: each person's own runs and results. You have to be a member of the `MSU-Fruit` research space: if you are not, the script stops here and nothing has been changed.
-2. **The SAM 2.1 environment**, `~/envs/fruit_sam2`, which also runs the YOLO pipelines. With it come Meta's SAM 2 code and the pretrained weights, in `~/.fruit_sam2`, and a Jupyter kernel, so that a notebook can run in this environment.
-3. **The SAM 3 environment**, `~/envs/fruit_sam3`.
-4. **The SAM 3.1 environment**, `~/envs/fruit_sam3_1`.
-5. **The public WGISD dataset.** The first time anyone on the team runs this, the photos are downloaded into the shared folder (420 MB); after that the step only checks them. It also copies the YOLO training photos into your clone (110 MB).
+2. **One environment for each model**, and one for the results page. An environment is a folder with its own Python and packages, apart from the HPCC's software and from the other environments, so a package that one model needs cannot break another model. SAM 2.1 comes first, `~/envs/fruit_sam2`: with it come Meta's SAM 2 code and the pretrained weights, in `~/.fruit_sam2`, and a Jupyter kernel, so that a notebook can run in this environment. Then `~/envs/fruit_results`, `~/envs/fruit_sam3_1`, `~/envs/fruit_sam3`, `~/envs/fruit_yolo11` and `~/envs/fruit_yolo26`. An environment that cannot be built does not stop the others: the script names it at the end.
+3. **The public WGISD dataset.** The first time anyone on the team runs this, the photos are downloaded into the shared folder (420 MB); after that the step only checks them. It also copies the YOLO training photos into your clone (110 MB).
 
-An environment is a folder with its own Python and packages, apart from the HPCC's software. All of it takes about 25 GB of the 100 GB in your home folder. The script needs no administrator rights, changes no login file such as `~/.bashrc`, submits no jobs and asks no questions. [What `setup.sh` does](#what-setupsh-does) lists every folder it makes, where each download comes from and how to remove it all. [The environments](#the-environments) says what each environment file does and how to change it.
+All of it takes about 40 GB of the 100 GB in your home folder. The script needs no administrator rights, changes no login file such as `~/.bashrc`, submits no jobs and asks no questions. [What `setup.sh` does](#what-setupsh-does) lists every folder it makes, where each download comes from and how to remove it all. [The environments](#the-environments) says what each environment file does and how to change it.
 
 **Meta's weights for SAM 3 and SAM 3.1.** Request access at [facebook/sam3](https://huggingface.co/facebook/sam3) and [facebook/sam3.1](https://huggingface.co/facebook/sam3.1) with one Hugging Face account and wait for the two approval emails. Then log in, once. It asks for a token: make one at <https://huggingface.co/settings/tokens> and paste it.
 
@@ -72,6 +70,8 @@ Later, to get the team's latest code:
 cd ~/Capstone-MSU_Fruit
 git pull
 ```
+
+After a pull that adds a model or an environment, `bash hpcc/setup.sh` builds the environments that are missing and keeps the others.
 
 ### 2. Bring in the video
 
@@ -106,6 +106,8 @@ bash hpcc/run_all.sh grapes_v2 5000 150 30
 ```
 
 **Ship a winner.** Copy it into its pipeline's `model/` folder (a YOLO model over `model/best.pt`) and fill in that folder's README. Step 5 counts with the models in the `model/` folders.
+
+**Write the round up.** [`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard.
 
 ### 5. Count the clusters in every video
 
@@ -170,25 +172,36 @@ Each pipeline's README has its own steps as blocks to paste: [SAM 2.1](#sam-21-p
 
 ### What `setup.sh` does
 
-`hpcc/setup.sh` runs five scripts, one after the other, and stops at the first one that fails. A download that fails in step 5 can be finished later ([If something goes wrong](#if-something-goes-wrong)). Each script says in its comments what every step does. What to edit to change something is in "The environments" below.
+`hpcc/setup.sh` runs eight scripts, one after the other. Each script says in its comments what every step does. What to edit to change something is in "The environments" below.
 
 | Step | Script | What it does |
 |---|---|---|
 | 1 | `hpcc/share_data.sh` | Makes `data/videos`, `data/dataset` and `data/wgisd` links to the team's shared folders. |
 | 2 | `sam2_pipeline/hpcc/setup_env.sh` | Builds `~/envs/fruit_sam2`, fetches Meta's SAM 2 code and the pretrained weights, registers the Jupyter kernel, tests the GPU. |
-| 3 | `sam3_pipeline/hpcc/setup_env.sh` | Builds `~/envs/fruit_sam3` and checks that Meta's `sam3` package loads. |
-| 4 | `sam3_1_pipeline/hpcc/setup_env.sh` | The same for `~/envs/fruit_sam3_1`. |
-| 5 | `data/get_wgisd.py` | Fetches the public WGISD dataset into the shared folder when it is not complete there, checks every file, and copies the YOLO training photos into `data/wgisd_yolo/images/`. |
+| 3 | `results/hpcc/setup_env.sh` | Builds `~/envs/fruit_results`: matplotlib, for the figures and tables of the results page. |
+| 4 | `sam3_1_pipeline/hpcc/setup_env.sh` | Builds `~/envs/fruit_sam3_1` and checks that Meta's `sam3` package loads. |
+| 5 | `sam3_pipeline/hpcc/setup_env.sh` | The same for `~/envs/fruit_sam3`. |
+| 6 | `yolo11_pipeline/hpcc/setup_env.sh` | Builds `~/envs/fruit_yolo11` and fetches Ultralytics' base weights into the pipeline's folder. |
+| 7 | `yolo26_pipeline/hpcc/setup_env.sh` | The same for `~/envs/fruit_yolo26`. |
+| 8 | `data/get_wgisd.py` | Fetches the public WGISD dataset into the shared folder when it is not complete there, checks every file, and copies the YOLO training photos into `data/wgisd_yolo/images/`. |
+
+- **Steps 2 to 7 are every folder of the repository that has `hpcc/setup_env.sh`**: SAM 2.1 first, the others in the order of their names. A folder added later is built the same way ([Adding a model](#adding-a-model)).
+- **Before step 1** the script checks that the HPCC's conda loads. When it does not, it stops there and nothing has been changed.
+- **When step 1 fails**, the script stops.
+- **When an environment cannot be built**, the script goes on with the others, names the one that failed in its last lines and ends without `Next: LABELLING.md`. That environment's `setup_env.sh` can be run again by itself.
+- **A download that fails in step 8** can be finished later ([If something goes wrong](#if-something-goes-wrong)).
 
 **What it leaves in your account**
 
 | Where | What | Size |
 |---|---|---|
-| `~/envs/fruit_sam2`, `~/envs/fruit_sam3`, `~/envs/fruit_sam3_1` | The three environments: Python 3.12, PyTorch and each pipeline's packages. | about 22 GB together |
+| `~/envs/fruit_sam2`, `~/envs/fruit_sam3`, `~/envs/fruit_sam3_1`, `~/envs/fruit_yolo26`, `~/envs/fruit_yolo11` | The five models' environments: Python 3.12, PyTorch and each pipeline's packages. | 6 to 8 GB each, about 35 GB together |
+| `~/envs/fruit_results` | The environment of the results page: Python 3.12 and matplotlib. | under 1 GB |
 | `~/.fruit_sam2/` | Meta's SAM 2 code and the pretrained SAM 2.1, YOLOE and YOLO26 weights. | about 1 GB |
 | `~/.local/share/jupyter/kernels/fruit_sam2/` | The Jupyter kernel "Python (fruit_sam2)". | a few small files |
 | `~/.cache/pip` | pip's copy of what it downloaded. Safe to delete. | about 3 GB |
 | `~/Capstone-MSU_Fruit/data/` | The links `videos`, `dataset` and `wgisd`, the YOLO training photos in `wgisd_yolo/images/`, and the empty folders `predictions/` and `models/`. | 110 MB |
+| `~/Capstone-MSU_Fruit/yolo26_pipeline/`, `yolo11_pipeline/` | Ultralytics' base weights in two sizes: `yolo26n-seg.pt`, `yolo26s-seg.pt`, `yolo11n-seg.pt`, `yolo11s-seg.pt`. | about 60 MB |
 | `/mnt/research/MSU-Fruit/wgisd` | The public WGISD dataset, in the team's shared folder: fetched by the first person who runs the setup. | 420 MB, once for the team |
 
 conda, pip, Ultralytics and matplotlib also keep a few small settings and cache files under `~/.conda`, `~/.config` and `~/.cache`.
@@ -202,7 +215,7 @@ conda, pip, Ultralytics and matplotlib also keep a few small settings and cache 
 | The other Python packages | PyPI. Each pipeline's `requirements.txt` lists them and says what they are for. |
 | Meta's SAM 2 code, Meta's `sam3` package, Ultralytics' CLIP | GitHub: `facebookresearch/sam2`, `facebookresearch/sam3`, `ultralytics/CLIP` |
 | The pretrained SAM 2.1 weights | Meta's file server, `dl.fbaipublicfiles.com`. If it cannot be reached: the copy in Ultralytics' releases on GitHub. |
-| The YOLOE and YOLO26 weights | Ultralytics' releases on GitHub |
+| The YOLOE, YOLO26 and YOLO11 weights | Ultralytics' releases on GitHub |
 | The WGISD dataset | GitHub: `thsant/wgisd`, the files listed in `data/wgisd_files.sha256` |
 
 **What it does not do**
@@ -216,22 +229,25 @@ conda, pip, Ultralytics and matplotlib also keep a few small settings and cache 
 
 **Running it again** is safe: an environment that exists is kept and its packages are checked against the list, a file that is there is not downloaded again, a link that is right is left alone.
 
-**Removing it.** Delete the folders of the first table: `rm -rf ~/envs/fruit_sam2 ~/envs/fruit_sam3 ~/envs/fruit_sam3_1 ~/.fruit_sam2 ~/.local/share/jupyter/kernels/fruit_sam2`. Deleting `~/Capstone-MSU_Fruit` as well removes your clone, with the models and results of your own runs. The shared video, labels and WGISD photos in `/mnt/research/MSU-Fruit` stay.
+**Removing it.** Delete the folders of the first table: `rm -rf ~/envs/fruit_sam2 ~/envs/fruit_sam3 ~/envs/fruit_sam3_1 ~/envs/fruit_yolo26 ~/envs/fruit_yolo11 ~/envs/fruit_results ~/.fruit_sam2 ~/.local/share/jupyter/kernels/fruit_sam2`. Deleting `~/Capstone-MSU_Fruit` as well removes your clone, with the models and results of your own runs. The shared video, labels and WGISD photos in `/mnt/research/MSU-Fruit` stay.
 
 ### The environments
 
-Each pipeline runs in a conda environment: a folder under `~/envs/` with its own Python and packages.
+Each model runs in a conda environment of its own: a folder under `~/envs/` with its own Python and packages. Changing one model's packages changes no other model.
 
 | Environment | Runs | Built by | Its packages |
 |---|---|---|---|
-| `~/envs/fruit_sam2` | SAM 2.1, YOLO26, YOLO11 and the labelling notebook | `sam2_pipeline/hpcc/setup_env.sh` | `sam2_pipeline/requirements.txt` |
+| `~/envs/fruit_sam2` | SAM 2.1 with the YOLO detector in front of it, the labelling notebook and the leaderboard | `sam2_pipeline/hpcc/setup_env.sh` | `sam2_pipeline/requirements.txt` |
 | `~/envs/fruit_sam3` | SAM 3 | `sam3_pipeline/hpcc/setup_env.sh` | `sam3_pipeline/requirements.txt` |
 | `~/envs/fruit_sam3_1` | SAM 3.1 | `sam3_1_pipeline/hpcc/setup_env.sh` | `sam3_1_pipeline/requirements.txt` |
-| `~/envs/fruit_yolo26`, `~/envs/fruit_yolo11` | YOLO26 or YOLO11 by itself. Optional: `hpcc/setup.sh` does not build them. | `hpcc/setup_env.sh` in `yolo26_pipeline/` or `yolo11_pipeline/` | that folder's `requirements.txt` |
+| `~/envs/fruit_yolo26` | YOLO26: training on WGISD, scoring, counting in video | `yolo26_pipeline/hpcc/setup_env.sh` | `yolo26_pipeline/requirements.txt` |
+| `~/envs/fruit_yolo11` | YOLO11: the same | `yolo11_pipeline/hpcc/setup_env.sh` | `yolo11_pipeline/requirements.txt` |
+| `~/envs/fruit_results` | The figures and tables of the results page | `results/hpcc/setup_env.sh` | `results/requirements.txt` |
 
-A YOLO pipeline uses the SAM 2.1 environment until its own has been built.
+- **The SAM 2.1 environment holds Ultralytics too.** Its pipeline is a YOLO detector in front of SAM 2.1, and its code is what reads our labels: `fruit.py train-detector` fine-tunes the YOLO models on our clips and `fruit.py evaluate` scores them, both in this environment.
+- **Until its own environment has been built**, a YOLO pipeline or `results/` runs in the SAM 2.1 environment and prints a line that says so. `bash hpcc/setup.sh` builds what is missing.
 
-Every pipeline folder has the same environment files, named here as they are inside that folder. Each says in its comments what its steps do.
+Every folder with an environment has the same files, named here as they are inside that folder. Each says in its comments what its steps do. `results/` has no `run.sb`: its scripts take seconds.
 
 | File | What it does | When it runs |
 |---|---|---|
@@ -253,9 +269,24 @@ Every pipeline folder has the same environment files, named here as they are ins
 | The Python version | `python=3.12` in `setup_env.sh` | Delete the environment's folder, then run `setup_env.sh` again. |
 | Where the SAM 2.1 environment is kept | `ENV_DIR` in `sam2_pipeline/hpcc/config.sh` | Run `setup_env.sh` again, delete the old folder, and give the new path in the Jupyter form ([`LABELLING.md`](#labelling-guide), step 1). |
 | Where another environment is kept | The default path in its `setup_env.sh`, `activate.sh` and `run.sb`, and where `hpcc/run_all.sh` and `hpcc/count_rows.sh` name it | Run `setup_env.sh` again, then delete the old folder. |
-| Which environments `hpcc/setup.sh` builds | The `PIPELINES` line of `hpcc/setup.sh` | Nothing more. |
+| An environment for a new model | The new folder's `requirements.txt` and `hpcc/setup_env.sh` ([Adding a model](#adding-a-model)) | `bash hpcc/setup.sh` finds the folder and builds its environment with the others. |
 | The team's shared folder | The `SHARED` line of `hpcc/share_data.sh` | In each clone: remove the links `data/videos`, `data/dataset` and `data/wgisd`, then `bash hpcc/share_data.sh`. |
 | An environment that no longer works | Nothing | Delete its folder, then run `setup_env.sh` again. |
+
+### Adding a model
+
+A new model gets a folder of its own and an environment of its own. Nothing changes in another model's folder or environment, and `hpcc/setup.sh`, the leaderboard and the results page find the new model by themselves.
+
+1. **The folder.** `<name>_pipeline/` beside the others: the model's code, a `requirements.txt`, a `model/` folder for the weights it ships, and a README with its steps as blocks to paste. It reads and writes in `data/` like every pipeline ([`data/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/data/README.md)).
+2. **The environment.** Copy `hpcc/setup_env.sh`, `hpcc/activate.sh` and `hpcc/run.sb` from `sam3_pipeline/` and change the names, the check at the end of `setup_env.sh` and what the job asks for. The environment is `~/envs/fruit_<name>`. `bash hpcc/setup.sh` builds one for every folder that has `hpcc/setup_env.sh`.
+3. **The leaderboard.** Write what the model draws on the labelled val clips into a folder `data/predictions/<any name>/`:
+   - `<clip>/<frame>.png` for every frame of every val clip, named like the frame in `data/dataset/JPEGImages/<clip>/`. A pixel's value is the number of the cluster it belongs to, 0 where there is none, and a cluster keeps its number through the clip.
+   - `recipe.json`, in which `"row"` is the model's name on the leaderboard.
+
+   The val clips are the entries of `data/dataset/clips.json` with `"split": "val"` and `"status": "done"`. The leaderboard ([`sam2_pipeline/README.md`](#4-the-leaderboard), step 4) then scores the folder like every other model, and the model itself only ever runs in its own environment. `cmd_clips` in `sam3_pipeline/run.py` writes such a folder. A weights file that Ultralytics can open can be named in `sam2_pipeline/configs/lineup.yaml` instead, which runs it in the SAM 2.1 environment ([`sam2_pipeline/README.md`](#scoring-any-model), "Scoring any model").
+4. **The row's name.** The results page reads what a model is from its name ([`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md)): `<model> · … · zero-shot` or `<model> · … · pretrained` for a model as it was released, `<model> · … → fine-tuned on our clips (<run name>)` for one trained on our clips, `<detector> → <model> …` for a detector in front of a model.
+5. **The two scripts that run every model.** `hpcc/run_all.sh` and `hpcc/count_rows.sh` name each pipeline's jobs. Add the new model's jobs beside the SAM 3 ones, which are the pattern: skipped when the environment is missing, submitted from the model's folder through its `hpcc/run.sb`, and in `run_all.sh` added to `DEPS`, so that the leaderboard waits for them. A whole video's count is one line in `data/results/cluster_counts.csv`, with the columns `video`, `model`, `clusters`, `seconds`, `pipeline` and `written`.
+6. **The guides.** A row in "The pipelines" of the [root README](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/README.md) and in the tables of [The environments](#the-environments) and [What `setup.sh` does](#what-setupsh-does).
 
 ### If something goes wrong
 
@@ -266,7 +297,9 @@ Every pipeline folder has the same environment files, named here as they are ins
 | `Unable to open file hpcc/run.sb`, or `can't open file …/train.py` | The wrong folder. Every block starts with the `cd` line it needs; paste the whole block. |
 | `Killed` in the middle of a run in the terminal | The process used up its two hours of CPU time. Start from `source hpcc/activate.sh` in the pipeline's folder, which limits the CPU threads, or submit the run as a batch job. |
 | A job stays `PD` for a long time | Jobs that ask for more than 4 hours wait much longer. The scripts here ask for 4 hours or less; a job that runs out of time continues when it is submitted again. |
-| `conda` stops with `No module named …` before anything of ours runs | Check the cluster's own conda: `(module purge; module load Miniforge3; conda --version)`. If that fails too, it is the HPCC, not your setup: try later, or write to ICER through <https://contact.icer.msu.edu>. |
+| `The HPCC's conda (the Miniforge3 module) does not load here` on a development node, or `conda` stops with `No module named …` before anything of ours runs | Check the cluster's own conda: `(module purge; module load Miniforge3; conda --version)`. If that fails too, it is the HPCC, not your setup: try later, or write to ICER through <https://contact.icer.msu.edu>. |
+| `NOT built: the environment of …` at the end of the setup | The lines under that folder's `=== Step` say why. Then, in that folder on a development node: `bash hpcc/setup_env.sh`. The other environments are ready. |
+| `No environment at … yet: the SAM 2.1 environment stands in` | Nothing is wrong: the run goes on in the SAM 2.1 environment. To give the folder its own, on a development node: `bash hpcc/setup.sh`. |
 | `WGISD is not complete yet` at the end of the setup, or `No training photos in …` | On a development node, in `sam2_pipeline/` after `source hpcc/activate.sh`: `python ../data/get_wgisd.py`. It goes on where it stopped. |
 | `401` or `GatedRepoError` from `hf download` | Access to that model is not approved yet, or `hf auth login` was not done (step 1). |
 
@@ -914,7 +947,7 @@ On a laptop: [INSTALL.md](https://github.com/leonorasylejmani7250/Capstone-MSU_F
 
 ### On the MSU HPCC
 
-Set up once: [`../hpcc/README.md`](#hpcc-instructions), step 1. The SAM 2.1 environment it builds runs this folder too. Every block below can be pasted as it is into a terminal on a development node: log in, then `ssh dev-amd24-h200`.
+Set up once: [`../hpcc/README.md`](#hpcc-instructions), step 1. It builds this folder's environment, `~/envs/fruit_yolo26`. Every block below can be pasted as it is into a terminal on a development node: log in, then `ssh dev-amd24-h200`.
 
 #### 1. Score the shipped model
 
@@ -1038,7 +1071,7 @@ The input size matters because a model trained on photos only sees clusters of a
 | `video.py` | Counts the clusters in a video, or in every video of a folder: annotated video, per-frame counts, the total. |
 | `pipeline.py` | The names every script uses (the model file, the data folder, where runs and results go) and `load()`, which opens a weights file and says what it is. |
 | `model/` | The model this pipeline ships ([model/README.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/yolo26_pipeline/model/README.md)). |
-| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a batch job, `setup_env.sh` for an environment of its own. What each one does and how to change the environment: [`../hpcc/README.md`](#the-environments). |
+| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a batch job, `setup_env.sh` builds the environment. What each one does and how to change the environment: [`../hpcc/README.md`](#the-environments). |
 | `tests/` | `python -m unittest discover -s tests` |
 | `requirements.txt` | Python packages, with what each one is for. |
 
@@ -1078,7 +1111,7 @@ On a laptop: [INSTALL.md](https://github.com/leonorasylejmani7250/Capstone-MSU_F
 
 ### On the MSU HPCC
 
-Set up once: [`../hpcc/README.md`](#hpcc-instructions), step 1. The SAM 2.1 environment it builds runs this folder too. Every block below can be pasted as it is into a terminal on a development node: log in, then `ssh dev-amd24-h200`.
+Set up once: [`../hpcc/README.md`](#hpcc-instructions), step 1. It builds this folder's environment, `~/envs/fruit_yolo11`. Every block below can be pasted as it is into a terminal on a development node: log in, then `ssh dev-amd24-h200`.
 
 #### 1. Score the shipped model
 
@@ -1202,7 +1235,7 @@ The input size matters because a model trained on photos only sees clusters of a
 | `video.py` | Counts the clusters in a video, or in every video of a folder: annotated video, per-frame counts, the total. |
 | `pipeline.py` | The names every script uses (the model file, the data folder, where runs and results go) and `load()`, which opens a weights file and says what it is. |
 | `model/` | The model this pipeline ships ([model/README.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/yolo11_pipeline/model/README.md)). |
-| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a batch job, `setup_env.sh` for an environment of its own. What each one does and how to change the environment: [`../hpcc/README.md`](#the-environments). |
+| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a batch job, `setup_env.sh` builds the environment. What each one does and how to change the environment: [`../hpcc/README.md`](#the-environments). |
 | `tests/` | `python -m unittest discover -s tests` |
 | `requirements.txt` | Python packages, with what each one is for. |
 
