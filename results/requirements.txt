@@ -1,0 +1,9 @@
+# Python packages for make_figures.py, make_tables.py and the tests of this folder:
+#   python -m pip install -r requirements.txt
+# On the HPCC this file is the package list of the environment ~/envs/fruit_results,
+# which hpcc/setup_env.sh builds. To add a package or fix a version (name==1.2.3), edit
+# a line here and install again.
+#
+# The figures. It installs NumPy and Pillow, which make_figures.py uses too. The scripts
+# run with Python 3.9 or newer.
+matplotlib>=3.7

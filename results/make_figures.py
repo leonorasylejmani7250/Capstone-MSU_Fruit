@@ -4,23 +4,25 @@
         reads leaderboard_val.csv in this folder
     python make_figures.py ../data/results/leaderboard_val.csv
         reads that table instead
+    python make_figures.py --rounds grapes_v1 grapes_v3
+        shows these two training rounds, the earlier one first
         → figures/*.png in this folder
 
-The table is the one `python fruit.py evaluate` writes (../sam2_pipeline). Needs
-matplotlib and nothing else.
+The table is the one `python fruit.py evaluate` writes (../sam2_pipeline). Without
+--rounds the figures show the latest training round, the one before it and the models
+that were not trained on our clips. leaderboard.py says how a line of the table is read.
+The packages are in requirements.txt.
 
 Blue means the same thing in every figure that colours models by training round: the
-palest blue is a model that was never trained on our clips, and the later the round,
-the darker the blue.
+palest blue is a model that was never trained on our clips, the middle blue the earlier
+of the two rounds, the darkest blue the later one.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import io
 import math
-import re
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -30,14 +32,17 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from PIL import Image
 
+import leaderboard as lb
+from leaderboard import Rounds, named, ranked, short
+
 plt.switch_backend("Agg")  # files only, no window
 
 HERE = Path(__file__).resolve().parent
 
 INK, MUTED, GRID, AXIS, SURFACE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#ffffff"
 BLUE, PALE_BLUE, ORANGE, RED = "#257de0", "#cce3fd", "#f47230", "#ec4647"
-# Not trained on our clips, then the training rounds from the oldest to the newest.
-NO_ROUND, FIRST, MIDDLE, LAST = "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"
+# Not trained on our clips, the earlier of the two rounds shown, the later one.
+NO_ROUND, FIRST, LAST = "#84b9f3", "#338ced", "#0e3d7e"
 # One blue from light to dark, for a score from 0 to 100.
 HEAT = LinearSegmentedColormap.from_list(
     "blues",
@@ -51,6 +56,7 @@ plt.rcParams.update(
     {
         "font.family": "DejaVu Sans",
         "font.size": 9.5,
+        "text.hinting": "no_hinting",  # the same letter shapes on every computer
         "text.color": INK,
         "axes.labelcolor": MUTED,
         "axes.edgecolor": AXIS,
@@ -72,105 +78,14 @@ plt.rcParams.update(
 )
 
 
-# ---------------------------------------------------------------- reading the table
+# -------------------------------------------------------------------- the rounds
 
 
-def number(text) -> float:
-    try:
-        return float(text)
-    except (TypeError, ValueError):
-        return math.nan
-
-
-def short(run: str | None) -> str:
-    """grapes_v2 → v2."""
-    return "" if run is None else run.removeprefix("grapes_")
-
-
-def detector(name: str) -> tuple[str, str | None]:
-    """A detector's name on the page and the round it was trained in, from its name in
-    the table: yolo26 is trained on WGISD only, yolo26_<run> on WGISD and then on our
-    clips, yolo_<run> on our clips alone.
-    """
-    name = name.strip()
-    if name.lower().startswith("yoloe"):
-        return "YOLOE text prompt", None
-    if m := re.fullmatch(r"(yolo\d+)_(\w+)", name):
-        return f"{m[1].upper()} (WGISD, then our clips)", m[2]
-    if m := re.fullmatch(r"yolo_(\w+)", name):
-        return "Our YOLO", m[1]
-    if re.fullmatch(r"yolo\d+", name):
-        return f"{name.upper()} (WGISD only)", None
-    return name, None
-
-
-def describe(name: str, kind: str) -> dict:
-    """What a line of the table is, from its name.
-
-    what: "text" (SAM 3 or SAM 3.1 asked by text), "chain" (a detector, then a SAM
-    model), "detector" (a detector alone) or "prompted" (SAM 2.1 with a person's box or
-    click). runs: the round each of its models was trained in, None for a model that
-    was not trained on our clips. group: its name without the round.
-    """
-    if kind == "prompted":
-        m = re.fullmatch(r"(SAM \S+) \S+ · (.+) · (box|click)", name)
-        if not m:
-            return dict(what="prompted", label=name, runs=(None,), prompt="", group="")
-        run = re.search(r"\((\w+)\)", m[2])
-        label = f"{m[1]}, {'fine-tuned' if run else 'pretrained'}"
-        runs = (run[1] if run else None,)
-        return dict(what="prompted", label=label, runs=runs, prompt=m[3], group="")
-    tuned = re.fullmatch(r"(.*) → fine-tuned on our clips \((\w+)\)", name)
-    if " · text " in name:
-        sam = name.split(" · ")[0]
-        if tuned:
-            label, group = f"{sam}, fine-tuned", f"{sam}, text prompt"
-            return dict(what="text", label=label, runs=(tuned[2],), group=group)
-        return dict(what="text", label=f"{sam}, as released", runs=(None,), group="")
-    if " → SAM " in name:
-        left, right = name.split(" → SAM ", 1)
-        found = detector(left.split(" · ")[0])
-        m = re.fullmatch(r"(\S+).*?(pretrained|fine-tuned \((\w+)\))", right)
-        follower = (f"SAM {m[1]}", m[3]) if m else (f"SAM {right}", None)
-        state = "fine-tuned" if follower[1] else "pretrained"
-        return dict(
-            what="chain",
-            label=f"{found[0]} → {state} {follower[0]}",
-            runs=(found[1], follower[1]),
-            detector=found,
-            follower=follower,
-            group=f"{found[0]} → {follower[0]}",
-        )
-    found = detector(tuned[2] if tuned else name.split(" · ")[0])
-    label = f"{found[0]} alone"
-    return dict(
-        what="detector", label=label, runs=(found[1],), detector=found, group=label
-    )
-
-
-def read(path: Path) -> list[dict]:
-    rows = []
-    with open(path, encoding="utf-8", newline="") as f:
-        for line in csv.DictReader(f):
-            row = describe(line["model"], line["kind"])
-            row["kind"] = line["kind"]
-            for key in ("F1", "precision", "recall", "J&F", "J", "F"):
-                row[key] = number(line.get(key))
-            row["truth"] = number(line.get("objects / frame (truth)"))
-            row["error"] = number(line.get("count error / frame"))
-            row["bias"] = number(line.get("count bias / frame"))
-            tracks = (line.get("tracks found / true") or "/").split("/")
-            row["tracks"], row["labelled"] = number(tracks[0]), number(tracks[-1])
-            trained = {run for run in row["runs"] if run}
-            # One round for the whole line, when its models agree on one.
-            row["run"] = trained.pop() if len(trained) == 1 else None
-            row["one_round"] = len(set(row["runs"])) == 1
-            rows.append(row)
-    return rows
-
-
-def natural(text: str) -> list:
-    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", text)]
+def blue(rounds: Rounds, run: str | None) -> str:
+    """The blue of a training round."""
+    if run is None:
+        return NO_ROUND
+    return LAST if run == rounds.shown[-1] else FIRST
 
 
 def dot(marker: str, colour: str, label: str) -> Line2D:
@@ -179,60 +94,37 @@ def dot(marker: str, colour: str, label: str) -> Line2D:
     return Line2D([], [], marker=marker, color=colour, label=label, **look)
 
 
-class Rounds:
-    """The training rounds in the table, oldest first, and the blue of each."""
-
-    def __init__(self, rows: list[dict]):
-        runs = {run for row in rows for run in row["runs"] if run}
-        self.runs = sorted(runs, key=natural)
-
-    def colour(self, run: str | None) -> str:
-        if run is None:
-            return NO_ROUND
-        newer = len(self.runs) - 1 - self.runs.index(run)
-        if newer == 0:
-            return LAST
-        # Two rounds take the first and the last blue; past three rounds, the oldest
-        # ones share the first.
-        return MIDDLE if newer == 1 and len(self.runs) > 2 else FIRST
-
-    def key(self, marker: str | None = None, untrained: bool = True) -> list:
-        """The legend of the rounds, as squares or as markers."""
-        names = [(None, "not trained on our clips")] if untrained else []
-        names += [(run, f"round {short(run)}") for run in self.runs]
-        if marker is None:
-            return [Patch(color=self.colour(run), label=label) for run, label in names]
-        return [dot(marker, self.colour(run), label) for run, label in names]
+def key(rounds: Rounds, marker: str | None = None, untrained: bool = True) -> list:
+    """The legend of the rounds, as squares or as markers."""
+    names = [(None, "not trained on our clips")] if untrained else []
+    names += [(run, f"round {short(run)}") for run in rounds.shown]
+    if marker is None:
+        return [Patch(color=blue(rounds, run), label=label) for run, label in names]
+    return [dot(marker, blue(rounds, run), label) for run, label in names]
 
 
-def named(row: dict) -> str:
-    """The line's name on the page, with its round."""
-    return f"{row['label']} · {short(row['run'])}" if row["run"] else row["label"]
+def finite(values) -> list[float]:
+    return [v for v in values if not math.isnan(v)]
 
 
-def ranked(rows: list[dict]) -> list[dict]:
-    """The automatic models whose parts are from one round, best F1 first. A detector of
-    one round in front of a SAM model of another is left to the figure of detectors.
+COLUMNS = {"bias": "count bias", "truth": "labelled clusters per frame"}
+
+
+def having(models: list[dict], columns: tuple, picture: str) -> list[dict]:
+    """The models with a number in each of the columns. A model without one is left out
+    of the figure, with a line that says so.
     """
-    keep = [
-        row
-        for row in rows
-        if row["kind"] == "automatic" and row["one_round"] and not math.isnan(row["F1"])
-    ]
-    return sorted(keep, key=lambda row: -row["F1"])
-
-
-def across_rounds(models: list[dict], rounds: Rounds) -> dict[str, list[dict]]:
-    """The models trained in more than one round: name → its lines, oldest first."""
-    groups: dict[str, list[dict]] = {}
+    keep = []
     for m in models:
-        if m["run"] and m["group"]:
-            groups.setdefault(m["group"], []).append(m)
-    return {
-        name: sorted(group, key=lambda m: rounds.runs.index(m["run"]))
-        for name, group in groups.items()
-        if len({m["run"] for m in group}) > 1
-    }
+        missing = [COLUMNS.get(c, c) for c in columns if math.isnan(m[c])]
+        if missing:
+            print(
+                f"figures/{picture} leaves out {named(m)}: the table has no "
+                f"{' or '.join(missing)} for it"
+            )
+        else:
+            keep.append(m)
+    return keep
 
 
 # ------------------------------------------------------------------- drawing helpers
@@ -320,27 +212,28 @@ def f1(rows: list[dict], rounds: Rounds):
         return None
     fig, (ax,) = figure(len(models))
     lines_axis(ax, [named(m) for m in models], (0, 100))
-    bars(ax, [m["F1"] for m in models], [rounds.colour(m["run"]) for m in models])
+    bars(ax, [m["F1"] for m in models], [blue(rounds, m["run"]) for m in models])
     ax.set_xlabel("F1 (0 to 100, higher is better)")
     heading(
         fig,
         "How well each model finds the clusters by itself",
         "F1 balances two things: finding the labelled clusters, marking nothing else.",
-        rounds.key(),
+        key(rounds),
     )
     return fig
 
 
 SHAPES = {
-    "text": ("o", "SAM 3 or SAM 3.1, asked by text"),
-    "chain": ("s", "a YOLO in front of a SAM model"),
-    "detector": ("^", "a YOLO alone"),
+    "text": ("o", "{}, asked by text"),
+    "chain": ("s", "a detector in front of a model"),
+    "detector": ("^", "a detector alone"),
+    "model": ("D", "another model"),
 }
 
 
 def precision_recall(rows: list[dict], rounds: Rounds):
     """Precision against recall, with the lines of equal F1."""
-    models = [m for m in ranked(rows) if not math.isnan(m["precision"])]
+    models = having(ranked(rows), ("precision", "recall"), "precision_recall.png")
     if not models:
         return None
     height = 8.2
@@ -363,22 +256,20 @@ def precision_recall(rows: list[dict], rounds: Rounds):
         end = (100, score * 100 / (200 - score))
         ax.annotate(f"F1 {score}", end, xytext=(-3, 3), ha="right", color=MUTED, **TIP)
     arrow = dict(arrowstyle="-|>", color=MUTED, linewidth=0.9, shrinkA=6, shrinkB=6)
-    for group in across_rounds(models, rounds).values():
-        for before, after in zip(group, group[1:]):
-            tail = (before["recall"], before["precision"])
-            ax.annotate(
-                "",
-                xy=(after["recall"], after["precision"]),
-                xytext=tail,
-                arrowprops=arrow,
-            )
+    for before, after in lb.across_rounds(models, rounds).values():
+        ax.annotate(
+            "",
+            xy=(after["recall"], after["precision"]),
+            xytext=(before["recall"], before["precision"]),
+            arrowprops=arrow,
+        )
     for m in models:
         ax.scatter(
             m["recall"],
             m["precision"],
             s=80,
             marker=SHAPES[m["what"]][0],
-            color=rounds.colour(m["run"]),
+            color=blue(rounds, m["run"]),
             edgecolors=SURFACE,
             linewidths=1.5,
             zorder=3,
@@ -387,17 +278,22 @@ def precision_recall(rows: list[dict], rounds: Rounds):
     best = models[0]
     spot = (best["recall"], best["precision"])
     ax.annotate(named(best), spot, xytext=(8, 6), ha="left", **TIP)
+    asked = sorted({m["model"] for m in models if m["what"] == "text"}, key=lb.natural)
     used = {m["what"] for m in models}
     shapes = [
-        dot(mark, MUTED, text) for kind, (mark, text) in SHAPES.items() if kind in used
+        dot(mark, MUTED, text.format(" or ".join(asked)))
+        for what, (mark, text) in SHAPES.items()
+        if what in used
     ]
+    subtitle = "Up is fewer wrong marks, right is fewer missed clusters."
+    if len(rounds.shown) == 2:
+        subtitle += " An arrow goes from a model's earlier round to its later one."
     heading(
         fig,
         "The two ways to be wrong: marking too much, finding too little",
-        "Up is fewer wrong marks, right is fewer missed clusters. An arrow goes from a"
-        " model's earlier round to its later one.",
+        subtitle,
         shapes,
-        rounds.key("o"),
+        key(rounds, "o"),
     )
     return fig
 
@@ -407,18 +303,23 @@ def marks(rows: list[dict], rounds: Rounds):
 
     The table's precision and recall are taken over all frames together, so with the
     labelled clusters per frame (truth) and the count bias they give the three numbers:
-    found = recall × truth, marked = truth + bias, wrong = marked - found.
+    found = recall × truth, marked = truth + bias, wrong = marked - found. A model whose
+    precision does not follow from them is left out, with a line that says so.
     """
-    models = [m for m in ranked(rows) if not math.isnan(m["bias"] + m["recall"])]
-    if not models:
-        return None
-    for m in models:
+    models = []
+    for m in having(ranked(rows), ("recall", "bias", "truth"), "marks_per_frame.png"):
         m["found"] = m["recall"] / 100 * m["truth"]
         m["wrong"] = max(m["truth"] + m["bias"] - m["found"], 0.0)
         marked = m["found"] + m["wrong"]
         if marked and abs(100 * m["found"] / marked - m["precision"]) > 0.05:
-            print("marks_per_frame.png: precision does not follow from recall and bias")
-            return None
+            print(
+                f"figures/marks_per_frame.png leaves out {named(m)}: its precision "
+                "does not follow from its recall and count bias"
+            )
+            continue
+        models.append(m)
+    if not models:
+        return None
     truth = models[0]["truth"]
     most = max(m["wrong"] for m in models) * 1.18 + 1
     fig, (ax,) = figure(len(models))
@@ -456,7 +357,7 @@ def marks(rows: list[dict], rounds: Rounds):
 
 def counting(rows: list[dict], rounds: Rounds):
     """The counts: per frame with its sign, per frame without it, and over the clips."""
-    models = [m for m in ranked(rows) if not math.isnan(m["bias"])]
+    models = having(ranked(rows), ("bias",), "counting.png")
     if not models:
         return None
     fig, (a, b, c) = figure(len(models), panels=3, width=12.5)
@@ -469,17 +370,19 @@ def counting(rows: list[dict], rounds: Rounds):
     a.spines["left"].set_visible(False)
     a.set_xlabel("the model's count\nminus the labelled count")
     error = [m["error"] for m in models]
-    lines_axis(b, labels, (0, max(error) * 1.2), "Count error per frame")
+    lines_axis(b, labels, (0, max(finite(error) + [1]) * 1.2), "Count error per frame")
     bars(b, error, BLUE)
     b.set_xlabel("the average gap\nto the labelled count")
     tracks = [m["tracks"] for m in models]
-    labelled = models[0]["labelled"]
-    lines_axis(c, labels, (0, max(tracks + [labelled]) * 1.16), "Tracks over the clips")
-    c.axvline(labelled, color=INK, linewidth=1)
+    labelled = finite(m["labelled"] for m in models)[:1]
+    most = max(finite(tracks) + labelled + [1])
+    lines_axis(c, labels, (0, most * 1.16), "Tracks over the clips")
     bars(c, tracks, BLUE, "{:.0f}")
-    c.set_xlabel(
-        f"tracks the model made\n(the line: the {labelled:.0f} labelled clusters)"
-    )
+    c.set_xlabel("tracks the model made")
+    if labelled:
+        c.axvline(labelled[0], color=INK, linewidth=1)
+        line = f"(the line: the {labelled[0]:.0f} labelled clusters)"
+        c.set_xlabel(f"tracks the model made\n{line}")
     heading(
         fig,
         "How far off the counts are",
@@ -494,82 +397,80 @@ def counting(rows: list[dict], rounds: Rounds):
 
 
 def between_rounds(rows: list[dict], rounds: Rounds):
-    """Each model that was trained in more than one round, round by round."""
-    groups = across_rounds(ranked(rows), rounds)
+    """Each model that was trained in both rounds, the earlier round against the
+    later one. The earlier round is a ring and the later one a dot, so both show when
+    a score hardly moved.
+    """
+    groups = lb.across_rounds(ranked(rows), rounds)
     if not groups:
         return None
-    names = sorted(groups, key=lambda name: -groups[name][-1]["F1"])
+    names = list(groups)
+    earlier, later = rounds.shown
+    first, last = blue(rounds, earlier), blue(rounds, later)
     fig, axes = figure(len(names), panels=3, width=12.5)
     titles = {"F1": "F1", "precision": "Precision %", "recall": "Recall %"}
-    ring = dict(s=80, edgecolors=SURFACE, linewidths=1.5, zorder=3)
-    for ax, (key, title) in zip(axes, titles.items()):
+    for ax, (score, title) in zip(axes, titles.items()):
         lines_axis(ax, names, (0, 100), title)
         for y, name in enumerate(names):
-            scores = [m[key] for m in groups[name]]
-            colours = [rounds.colour(m["run"]) for m in groups[name]]
-            ax.plot(scores, [y] * len(scores), color=AXIS, linewidth=2)
-            ax.scatter(scores, [y] * len(scores), c=colours, **ring)
-            last = scores[-1]
-            if last >= max(scores):  # the number goes where no marker is
-                side = dict(xytext=(8, 0), ha="left")
-            elif last <= min(scores):
-                side = dict(xytext=(-8, 0), ha="right")
-            else:
-                side = dict(xytext=(0, 8), ha="center", va="bottom")
-            ax.annotate(f"{last:.1f}", (last, y), **{**TIP, **side})
+            before, after = (m[score] for m in groups[name])
+            if math.isnan(before + after):
+                continue
+            ax.plot([before, after], [y, y], color=AXIS, linewidth=2)
+            ring = dict(s=130, facecolors=SURFACE, edgecolors=first, linewidths=2.2)
+            ax.scatter(before, y, zorder=3, **ring)
+            ax.scatter(after, y, s=60, color=last, zorder=4)
+            # The number goes on the side where the ring is not.
+            side = dict(xytext=(-10, 0), ha="right") if after < before else {}
+            ax.annotate(
+                f"{after:.1f}",
+                (after, y),
+                **{**TIP, "xytext": (10, 0), "ha": "left", **side},
+            )
+    ring = Line2D([], [], marker="o", linestyle="", markersize=9, markeredgewidth=2)
+    ring.set(markerfacecolor=SURFACE, markeredgecolor=first)
+    ring.set_label(f"round {short(earlier)}")
     heading(
         fig,
-        "What each training round changed",
-        "The same models, trained again on more labelled clips. The number is the"
-        " latest round's.",
-        rounds.key("o", untrained=False),
+        f"What round {short(later)} changed",
+        "The same models, trained again on more labelled clips. The number is round"
+        f" {short(later)}'s.",
+        [ring, dot("o", last, f"round {short(later)}")],
     )
     return fig
 
 
 def detectors(rows: list[dict], rounds: Rounds):
-    """F1 of each detector alone and in front of each SAM model."""
-    chains = [r for r in rows if r["what"] == "chain" and not math.isnan(r["F1"])]
-    if not chains:
+    """F1 of each detector alone and in front of each model."""
+    columns, lines, cells = lb.detector_grid(rows)
+    if not lines:
         return None
 
-    def column(follower: tuple) -> str:
-        sam, run = follower
-        return f"→ {sam}\n{'round ' + short(run) if run else 'pretrained'}"
+    def head(column) -> str:
+        if column is None:
+            return "alone"
+        model, run, state = column
+        return f"→ {model}\n{'round ' + short(run) if run else state}"
 
-    def line(found: tuple) -> str:
-        label, run = found
+    def name(line) -> str:
+        if line == lb.OWN_PROMPT:
+            return "No detector: the model's own text prompt"
+        label, run = line
         return f"{label} · {short(run)}" if run else label
 
-    followers = {r["follower"] for r in chains}
-    in_order = sorted(followers, key=lambda f: (f[0], natural(f[1] or "")))
-    columns = ["alone"] + [column(f) for f in in_order]
-    cells: dict[str, dict[str, float]] = {}
-    for r in rows:
-        if r["what"] in ("detector", "chain") and not math.isnan(r["F1"]):
-            where = "alone" if r["what"] == "detector" else column(r["follower"])
-            cells.setdefault(line(r["detector"]), {}).setdefault(where, r["F1"])
-    names = sorted(cells, key=lambda name: -max(cells[name].values()))
-    own = "No detector: the SAM model's own text prompt"
-    for r in rows:
-        sam = (r["label"].split(",")[0], r["run"])
-        if r["what"] == "text" and sam in followers:
-            cells.setdefault(own, {})[column(sam)] = r["F1"]
-    if own in cells:
-        names.append(own)
-    grid = np.array([[cells[n].get(c, math.nan) for c in columns] for n in names])
-    height = 0.75 + 0.42 * len(names) + 0.9
-    fig, ax = plt.subplots(figsize=(10.0, height), layout="constrained")
+    grid = np.array([[cells.get((ln, c), math.nan) for c in columns] for ln in lines])
+    height = 0.75 + 0.42 * len(lines) + 0.9
+    width = max(10.0, 4.0 + 1.5 * len(columns))
+    fig, ax = plt.subplots(figsize=(width, height), layout="constrained")
     fig.get_layout_engine().set(rect=(0, 0.01, 1, 0.99 - 0.75 / height))
     shown = np.ma.masked_invalid(grid)
     image = ax.imshow(shown, cmap=HEAT, vmin=0, vmax=100, aspect="auto")
-    ax.set_xticks(range(len(columns)), columns)
-    ax.set_yticks(range(len(names)), names)
+    ax.set_xticks(range(len(columns)), [head(c) for c in columns])
+    ax.set_yticks(range(len(lines)), [name(ln) for ln in lines])
     ax.xaxis.tick_top()
     ax.tick_params(axis="x", colors=INK)
     ax.spines["left"].set_visible(False)
     ax.set_xticks(np.arange(-0.5, len(columns)), minor=True)
-    ax.set_yticks(np.arange(-0.5, len(names)), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(lines)), minor=True)
     ax.grid(which="minor", color=SURFACE, linewidth=2)
     ax.tick_params(which="minor", length=0)
     for (y, x), score in np.ndenumerate(grid):
@@ -581,41 +482,55 @@ def detectors(rows: list[dict], rounds: Rounds):
     scale.set_label("F1")
     heading(
         fig,
-        "Each detector alone, and in front of each SAM model",
-        "F1. A detector finds the clusters; the SAM model outlines them and follows"
-        " them through the clip.",
+        "Each detector alone, and in front of each model that follows its boxes",
+        "F1. A detector finds the clusters; the model behind it outlines them and"
+        " follows them through the clip.",
     )
     return fig
 
 
+PROMPTS = {"box": "a box", "click": "one click"}
+
+
 def prompted(rows: list[dict], rounds: Rounds):
-    """SAM 2.1 following the clusters a person marked."""
-    latest = {}
-    for r in rows:  # a model scored twice keeps its later line
-        if r["what"] == "prompted" and r["prompt"] and not math.isnan(r["J&F"]):
-            latest[(r["prompt"], r["run"])] = r
-    if not latest:
+    """The models that follow the clusters a person marked."""
+    models = sorted(
+        lb.prompted_lines(rows),
+        key=lambda m: (lb.natural(m["model"]), m["prompt"], rounds.order(m["run"])),
+    )
+    if not models:
         return None
-    order = [None] + rounds.runs
-    models = sorted(latest.values(), key=lambda r: (r["prompt"], order.index(r["run"])))
-    prompts = {"box": "a box", "click": "one click"}
-    labels = [f"{prompts[m['prompt']]} · {named(m).split(', ')[1]}" for m in models]
-    colours = [rounds.colour(m["run"]) for m in models]
+    families = sorted({m["model"] for m in models}, key=lb.natural)
+
+    def name(m: dict) -> str:
+        state = (
+            named(m).split(", ", 1)[1].replace("fine-tuned on our clips", "fine-tuned")
+        )
+        line = f"{PROMPTS[m['prompt']]} · {state}"
+        return line if len(families) == 1 else f"{m['model']} · {line}"
+
+    labels = [name(m) for m in models]
+    colours = [blue(rounds, m["run"]) for m in models]
     titles = {
         "J&F": "J&F: the average of the two",
         "J": "J: overlap with the labelled mask",
         "F": "F: how closely the outline follows",
     }
     fig, axes = figure(len(models), panels=3, width=12.5)
-    for ax, (key, title) in zip(axes, titles.items()):
+    for ax, (score, title) in zip(axes, titles.items()):
         lines_axis(ax, labels, (0, 100), title)
-        bars(ax, [m[key] for m in models], colours)
+        bars(ax, [m[score] for m in models], colours)
+    title = "Following the clusters a person marked on the first frame"
+    if len(families) == 1:
+        title = (
+            f"{families[0]} following the clusters a person marked on the first frame"
+        )
     heading(
         fig,
-        "SAM 2.1 following the clusters a person marked on the first frame",
+        title,
         "0 to 100, higher is better. A different scale from F1: not to be compared with"
         " the other figures.",
-        rounds.key(),
+        key(rounds),
     )
     return fig
 
@@ -631,30 +546,31 @@ FIGURES = {
 }
 
 
+def draw(rows: list[dict], rounds: Rounds, out: Path) -> dict[str, bool]:
+    """Draw every figure into a folder: file name → whether there was anything to draw.
+    A figure the table has nothing for is not drawn, and an older file of it is removed.
+    """
+    out.mkdir(parents=True, exist_ok=True)
+    made = {}
+    for name, figure_of in FIGURES.items():
+        fig = figure_of(rows, rounds)
+        made[name] = fig is not None
+        if fig is None:
+            (out / name).unlink(missing_ok=True)
+        else:
+            save(fig, out / name)
+    return made
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument(
-        "table",
-        type=Path,
-        nargs="?",
-        default=HERE / "leaderboard_val.csv",
-        help="the leaderboard to draw (default: leaderboard_val.csv in this folder)",
-    )
+    lb.arguments(p)
     args = p.parse_args()
     if not args.table.is_file():
         p.error(f"Missing {args.table}")
-    rows = read(args.table)
-    rounds = Rounds(rows)
-    out = HERE / "figures"
-    out.mkdir(exist_ok=True)
-    for name, draw in FIGURES.items():
-        fig = draw(rows, rounds)
-        if fig is None:
-            (out / name).unlink(missing_ok=True)
-            print(f"figures/{name}: nothing in the table to draw")
-            continue
-        save(fig, out / name)
-        print(f"figures/{name}")
+    rows, rounds = lb.load(args.table, args.rounds)
+    for name, drawn in draw(rows, rounds, HERE / "figures").items():
+        print(f"figures/{name}" + ("" if drawn else ": nothing in the table to draw"))
 
 
 if __name__ == "__main__":
