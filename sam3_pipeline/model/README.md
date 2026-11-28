@@ -12,7 +12,8 @@ Gated: request access at [facebook/sam3](https://huggingface.co/facebook/sam3), 
 
 | File | Started from | Trained on | Leaderboard F1 (release → fine-tuned) | Download |
 |---|---|---|---|---|
-| `sam3_grapes_v1.pt` | Meta's `sam3.pt` | 1 labelled clip (8 frames, 315 clusters), 20 epochs, 11 Nov 2026 | 43.6 → 62.2 | [grapes_v1](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v1) |
+| `sam3_grapes_v2.pt` | Meta's `sam3.pt` | 32 labelled clips (256 frames, 3,409 clusters), 20 epochs, 28 Nov 2026 | 54.4 → 69.6 on 12 val clips | [grapes_v2](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v2) |
+| `sam3_grapes_v1.pt` | Meta's `sam3.pt` | 1 labelled clip (8 frames, 315 clusters), 20 epochs, 11 Nov 2026 | 43.6 → 62.2 on 5 val clips; 54.4 → 67.6 on the 12 val clips of `grapes_v2` | [grapes_v1](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v1) |
 
 ### Using a shared model
 
@@ -20,13 +21,13 @@ Download the parts into this folder, join them and check the result:
 
 ```bash
 cd ~/Capstone-MSU_Fruit/sam3_pipeline/model
-curl -L -O https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v1/sam3_grapes_v1.pt.part-aa
-curl -L -O https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v1/sam3_grapes_v1.pt.part-ab
-curl -L -O https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v1/sam3_grapes_v1.pt.sha256
-curl -L -O https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v1/sam3_grapes_v1.json
-cat sam3_grapes_v1.pt.part-* > sam3_grapes_v1.pt
-sha256sum -c sam3_grapes_v1.pt.sha256
-rm sam3_grapes_v1.pt.part-*
+curl -L -O https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v2/sam3_grapes_v2.pt.part-aa
+curl -L -O https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v2/sam3_grapes_v2.pt.part-ab
+curl -L -O https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v2/sam3_grapes_v2.pt.sha256
+curl -L -O https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/download/grapes_v2/sam3_grapes_v2.json
+cat sam3_grapes_v2.pt.part-* > sam3_grapes_v2.pt
+sha256sum -c sam3_grapes_v2.pt.sha256
+rm sam3_grapes_v2.pt.part-*
 ```
 
-The check prints `sam3_grapes_v1.pt: OK`. `run.py` then uses this model, the newest `.pt` here.
+The check prints `sam3_grapes_v2.pt: OK`. `run.py` then uses this model, the newest `.pt` here. The `grapes_v1` model comes down the same way, with `grapes_v1` in place of `grapes_v2` in every line.
