@@ -56,10 +56,12 @@ def one(value: float | Decimal, sign: bool = False) -> str:
 
 
 def whole(value: float) -> str:
+    """A whole number, an empty cell when the table has none."""
     return "" if math.isnan(value) else f"{value:.0f}"
 
 
 def of_round(run: str | None) -> str:
+    """The round as the tables name it: v2, or a dash for no round."""
     return short(run) if run else "—"
 
 

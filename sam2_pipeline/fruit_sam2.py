@@ -46,7 +46,7 @@ import subprocess
 import sys
 import time
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 IN_COLAB = "google.colab" in sys.modules
@@ -137,7 +137,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
-from IPython.display import HTML, Video, clear_output, display
+from IPython.display import HTML, Video, display
 from PIL import Image
 from tqdm.auto import tqdm
 
@@ -319,6 +319,7 @@ def save_idmap(path, idmap):
 
 
 def load_idmap(path):
+    """Read a label or prediction PNG as [H, W] object ids, 0 = background."""
     im = Image.open(path)
     if im.mode not in ("P", "L", "1", "I;16", "I"):
         raise ValueError(
@@ -330,6 +331,8 @@ def load_idmap(path):
 
 @dataclass
 class Clip:
+    """A clip: its folder of frames and, once labelled, its masks."""
+
     name: str
     root: object = None  # folder holding the frames folder; None = the dataset
 
@@ -412,6 +415,7 @@ def _save_meta(m):
 
 
 def set_meta(clip, **kw):
+    """Set fields of a clip's entry in clips.json, such as its split or status."""
     with _meta_lock():
         m = _load_meta()
         m.setdefault(clip, {}).update(kw)
@@ -473,6 +477,9 @@ def clips_table():
 
 
 def get_clips(split=None, labelled=None):
+    """Clips as Clip objects. split keeps one split; labelled keeps the labelled
+    (True) or the unlabelled (False) ones.
+    """
     t = clips_table()
     if split is not None:
         t = t[t["split"] == split]
@@ -597,6 +604,9 @@ VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".mts", ".webm"}
 
 
 def probe_video(path):
+    """A video's frame rate, frame count, size and length, or None if it cannot be
+    opened.
+    """
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
         return None
@@ -822,11 +832,13 @@ def split_clips(val_fraction=0.25, reset=False):
 
 
 def set_split(clip, split):
+    """Put a clip in the train or the val split."""
     assert split in ("train", "val")
     set_meta(clip, split=split)
 
 
 def delete_clip(clip):
+    """Remove a clip: its frames, its labels and its entry in clips.json."""
     for d in (IMG / clip, ANN / clip):
         if d.exists():
             shutil.rmtree(d)
@@ -1090,6 +1102,7 @@ def load_sam2(size=None, ckpt=None):
 
 
 def free_models():
+    """Drop the loaded SAM 2.1 models and give back the GPU memory they held."""
     _models.clear()
     gc.collect()
     if DEVICE == "cuda":
@@ -2128,6 +2141,7 @@ from scipy.optimize import linear_sum_assignment
 
 
 def mask_iou(a, b):
+    """Intersection over union of two masks; 1.0 when both are empty."""
     union = np.logical_or(a, b).sum()
     return 1.0 if union == 0 else float(np.logical_and(a, b).sum() / union)
 
@@ -2276,19 +2290,20 @@ def score_automatic(gt, pred, iou_thr=0.5, min_area=0):
 
 
 class Model:
-    needs_prompts = (
-        False  # True → scored on the prompted leaderboard; False → on the automatic one
-    )
+    """What the leaderboard asks of a model. The classes below are the models it
+    scores.
+    """
+
+    # True → scored on the prompted leaderboard; False → on the automatic one
+    needs_prompts = False
     tracks = False  # True → the same object keeps the same id from frame to frame
     prompt = None  # for prompted models: "box" | "point" | "mask"
 
-    # load weights here so loading time is not counted as inference time
-    def prepare(
-        self,
-    ):
-        pass
+    def prepare(self):
+        """Load the weights here, so that loading is not counted as inference time."""
 
     def predict(self, clip, prompts=None):
+        """The model's masks for a clip: [T, H, W] object ids, 0 = background."""
         raise NotImplementedError
 
 
@@ -2921,9 +2936,8 @@ def build_model(spec):
             )
             spec_ = importlib.util.spec_from_file_location(path.stem, path)
             mod = importlib.util.module_from_spec(spec_)
-            sys.modules[path.stem] = (
-                mod  # its classes can then subclass Model from here
-            )
+            # its classes can then subclass Model from here
+            sys.modules[path.stem] = mod
             mod.__dict__.update(
                 {
                     k: v
@@ -3177,6 +3191,7 @@ def clear_leaderboard(split="val"):
 
 
 def show_board(board):
+    """Show the leaderboard as its two tables, prompted and automatic, best first."""
     for kind, cols, key in (
         (
             "prompted",
@@ -3586,9 +3601,8 @@ def finetune(
             and amp_dtype == "float16"
             and DEVICE == "cuda"
         ):
-            amp_dtype = (
-                "bfloat16"  # float16 overflowed: slower but steadier on this GPU
-            )
+            # float16 overflowed: bfloat16 is slower but steadier on this GPU
+            amp_dtype = "bfloat16"
             start_over()
             print(
                 "  the loss became infinite in float16; retrying in bfloat16 (slower "

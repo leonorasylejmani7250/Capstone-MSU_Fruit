@@ -11,6 +11,7 @@ from scipy.optimize import linear_sum_assignment
 
 
 def mask_iou(a, b):
+    """Intersection over union of two masks; 1.0 when both are empty."""
     union = np.logical_or(a, b).sum()
     return 1.0 if union == 0 else float(np.logical_and(a, b).sum() / union)
 

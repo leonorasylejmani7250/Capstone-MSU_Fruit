@@ -115,6 +115,7 @@ def load_sam2(size=None, ckpt=None):
 
 
 def free_models():
+    """Drop the loaded SAM 2.1 models and give back the GPU memory they held."""
     _models.clear()
     gc.collect()
     if DEVICE == "cuda":

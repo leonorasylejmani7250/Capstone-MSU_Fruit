@@ -34,13 +34,11 @@ assert Path("fruit_sam2.py").exists(), (
 sys.path.insert(0, str(Path.cwd()))
 import fruit_sam2 as F  # first run: downloads Meta's SAM 2 code (a few MB)
 
-F.SAM2_SIZE = (
-    "tiny"  # the smallest SAM 2.1 (39M parameters), so the demo runs on a laptop
-)
+# the smallest SAM 2.1 (39M parameters), so the demo runs on a laptop
+F.SAM2_SIZE = "tiny"
 if F.DEVICE == "cpu":
-    F.SAM2_IMAGE_SIZE = (
-        512  # faster on a CPU, a little less accurate; GPUs use SAM 2's full 1024
-    )
+    # faster on a CPU, a little less accurate; GPUs use SAM 2's full 1024
+    F.SAM2_IMAGE_SIZE = 512
 # the repository's shared data folder; the demo keeps to its own subfolder
 F.use_project("../data/demo")
 print("running on", F.GPU_NAME or "CPU", "· project folder:", F.ROOT)

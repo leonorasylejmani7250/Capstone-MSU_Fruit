@@ -59,6 +59,7 @@ def save_idmap(path, idmap):
 
 
 def load_idmap(path):
+    """Read a label or prediction PNG as [H, W] object ids, 0 = background."""
     im = Image.open(path)
     if im.mode not in ("P", "L", "1", "I;16", "I"):
         raise ValueError(
@@ -70,6 +71,8 @@ def load_idmap(path):
 
 @dataclass
 class Clip:
+    """A clip: its folder of frames and, once labelled, its masks."""
+
     name: str
     root: object = None  # folder holding the frames folder; None = the dataset
 
@@ -152,6 +155,7 @@ def _save_meta(m):
 
 
 def set_meta(clip, **kw):
+    """Set fields of a clip's entry in clips.json, such as its split or status."""
     with _meta_lock():
         m = _load_meta()
         m.setdefault(clip, {}).update(kw)
@@ -213,6 +217,9 @@ def clips_table():
 
 
 def get_clips(split=None, labelled=None):
+    """Clips as Clip objects. split keeps one split; labelled keeps the labelled
+    (True) or the unlabelled (False) ones.
+    """
     t = clips_table()
     if split is not None:
         t = t[t["split"] == split]
@@ -337,6 +344,9 @@ VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".mts", ".webm"}
 
 
 def probe_video(path):
+    """A video's frame rate, frame count, size and length, or None if it cannot be
+    opened.
+    """
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
         return None
@@ -562,11 +572,13 @@ def split_clips(val_fraction=0.25, reset=False):
 
 
 def set_split(clip, split):
+    """Put a clip in the train or the val split."""
     assert split in ("train", "val")
     set_meta(clip, split=split)
 
 
 def delete_clip(clip):
+    """Remove a clip: its frames, its labels and its entry in clips.json."""
     for d in (IMG / clip, ANN / clip):
         if d.exists():
             shutil.rmtree(d)

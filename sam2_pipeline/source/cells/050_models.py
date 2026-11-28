@@ -6,19 +6,20 @@
 
 
 class Model:
-    needs_prompts = (
-        False  # True → scored on the prompted leaderboard; False → on the automatic one
-    )
+    """What the leaderboard asks of a model. The classes below are the models it
+    scores.
+    """
+
+    # True → scored on the prompted leaderboard; False → on the automatic one
+    needs_prompts = False
     tracks = False  # True → the same object keeps the same id from frame to frame
     prompt = None  # for prompted models: "box" | "point" | "mask"
 
-    # load weights here so loading time is not counted as inference time
-    def prepare(
-        self,
-    ):
-        pass
+    def prepare(self):
+        """Load the weights here, so that loading is not counted as inference time."""
 
     def predict(self, clip, prompts=None):
+        """The model's masks for a clip: [T, H, W] object ids, 0 = background."""
         raise NotImplementedError
 
 
@@ -651,9 +652,8 @@ def build_model(spec):
             )
             spec_ = importlib.util.spec_from_file_location(path.stem, path)
             mod = importlib.util.module_from_spec(spec_)
-            sys.modules[path.stem] = (
-                mod  # its classes can then subclass Model from here
-            )
+            # its classes can then subclass Model from here
+            sys.modules[path.stem] = mod
             mod.__dict__.update(
                 {
                     k: v
@@ -907,6 +907,7 @@ def clear_leaderboard(split="val"):
 
 
 def show_board(board):
+    """Show the leaderboard as its two tables, prompted and automatic, best first."""
     for kind, cols, key in (
         (
             "prompted",

@@ -45,9 +45,8 @@ import fruit_sam2 as F
 # the pipeline's default; needs a GPU to be quick)
 F.SAM2_SIZE = "tiny"
 if F.DEVICE == "cpu":
-    F.SAM2_IMAGE_SIZE = (
-        512  # faster on a CPU, a little less accurate; GPUs use SAM 2's full 1024
-    )
+    # faster on a CPU, a little less accurate; GPUs use SAM 2's full 1024
+    F.SAM2_IMAGE_SIZE = 512
 # the repository's shared data folder; this test keeps to its own subfolder
 F.use_project("../data/count_test")
 

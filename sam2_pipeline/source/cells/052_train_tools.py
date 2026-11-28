@@ -353,9 +353,8 @@ def finetune(
             and amp_dtype == "float16"
             and DEVICE == "cuda"
         ):
-            amp_dtype = (
-                "bfloat16"  # float16 overflowed: slower but steadier on this GPU
-            )
+            # float16 overflowed: bfloat16 is slower but steadier on this GPU
+            amp_dtype = "bfloat16"
             start_over()
             print(
                 "  the loss became infinite in float16; retrying in bfloat16 (slower "

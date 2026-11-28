@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 IN_COLAB = "google.colab" in sys.modules
@@ -106,7 +106,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
-from IPython.display import HTML, Video, clear_output, display
+from IPython.display import HTML, Video, display
 from PIL import Image
 from tqdm.auto import tqdm
 

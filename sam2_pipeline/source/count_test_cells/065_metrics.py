@@ -1,6 +1,7 @@
 # Step 5: count metrics for the detector alone and for detector → SAM 2.1 (same photos,
 # same hand counts).
 def count_metrics(pred, truth):
+    """How close the counts are to the hand counts, over all the photos."""
     pred, truth = np.asarray(pred, float), np.asarray(truth, float)
     err = pred - truth
     return {

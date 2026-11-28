@@ -104,6 +104,7 @@ def key(rounds: Rounds, marker: str | None = None, untrained: bool = True) -> li
 
 
 def finite(values) -> list[float]:
+    """The values that are numbers."""
     return [v for v in values if not math.isnan(v)]
 
 

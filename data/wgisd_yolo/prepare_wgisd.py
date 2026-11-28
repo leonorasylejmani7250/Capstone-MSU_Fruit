@@ -27,6 +27,7 @@ YAML = HERE / "grape.yaml"
 
 
 def read_names(path: Path) -> list[str]:
+    """The photo names that one of WGISD's split files lists."""
     if not path.is_file():
         raise FileNotFoundError(
             f"Missing {path}. Fetch the WGISD dataset into {SOURCE}: "
@@ -131,6 +132,7 @@ def convert(source: Path, dest: Path, val_fraction: float, seed: int) -> dict:
 
 
 def write_yaml(dest: Path, summary: dict) -> Path:
+    """Write grape.yaml, the dataset file that Ultralytics trains from."""
     counts = " / ".join(f"{s} {v['images']}" for s, v in summary.items())
     text = (
         "# The public WGISD grape dataset as YOLO segmentation labels: images/ and "

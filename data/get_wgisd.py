@@ -57,6 +57,7 @@ CERTIFICATES = certificates()
 
 
 def sha256(path: Path) -> str:
+    """The file's SHA-256, read a megabyte at a time."""
     h = hashlib.sha256()
     with path.open("rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):

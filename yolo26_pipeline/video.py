@@ -31,13 +31,13 @@ import torch
 
 from pipeline import DATA, MODEL, NAME, RESULTS, load
 
-# an id counts as a cluster once it has been
-# followed for this long; shorter ones are mostly
+# An id counts as a cluster once it has been followed for this long. Shorter ones are
+# mostly a cluster the tracker lost and found again, or a leaf mistaken for one.
 MIN_SECONDS = 1.0
-# a cluster the tracker lost and found again, or a leaf mistaken for one
 
 
 def color_for_id(identifier: int) -> tuple[int, int, int]:
+    """The colour a cluster is drawn in: the same id keeps the same colour."""
     palette = [
         (100, 210, 85),
         (215, 145, 68),

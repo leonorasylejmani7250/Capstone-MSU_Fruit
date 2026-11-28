@@ -53,6 +53,7 @@ NUMBERS = {
 
 
 def number(text) -> float:
+    """A cell of the table as a number, not-a-number when it is empty."""
     try:
         return float(text)
     except (TypeError, ValueError):
@@ -184,6 +185,7 @@ class Names:
         return dict(what="model", label=name, runs=(None,), group="", model=name)
 
     def chained(self, name: str) -> dict:
+        """A detector in front of a model."""
         head, tail = name.split(ARROW, 1)
         found = self.detector(first(head))
         if not (yolo(first(head)) or found[1] or RELEASED.search(head)):
@@ -206,6 +208,7 @@ class Names:
         )
 
     def prompted(self, name: str) -> dict:
+        """A model that follows a person's box or click."""
         parts = name.split(" · ")
         if len(parts) < 3 or parts[-1] not in ("box", "click"):
             self.unknown.append(name)
@@ -272,6 +275,7 @@ class Rounds:
 
     @property
     def left_out(self) -> list[str]:
+        """The table's rounds that are not shown."""
         return [run for run in self.found if run not in self.shown]
 
     def keep(self, rows: list[dict]) -> list[dict]:

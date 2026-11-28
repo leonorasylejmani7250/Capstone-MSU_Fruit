@@ -4,12 +4,10 @@ says what it is. Every script in this folder imports them.
 
 from pathlib import Path
 
-NAME = (
-    "yolo11"  # this pipeline; names its folders under ../data/runs and ../data/results
-)
-BASE_MODEL = (
-    "yolo11n-seg.pt"  # Ultralytics' pretrained weights that train.py starts from
-)
+# this pipeline; names its folders under ../data/runs and ../data/results
+NAME = "yolo11"
+# Ultralytics' pretrained weights that train.py starts from
+BASE_MODEL = "yolo11n-seg.pt"
 ROOT = Path(__file__).resolve().parent  # this folder
 DATA = ROOT.parent / "data"  # the shared data folder of the repository
 MODEL = ROOT / "model" / "best.pt"  # the model this pipeline ships
