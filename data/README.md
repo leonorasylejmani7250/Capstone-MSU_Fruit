@@ -8,7 +8,7 @@ One folder for all the pipelines. For the SAM 2.1 pipeline it is the project fol
 |---|---|---|
 | `videos/` | The partner's video, in any folder structure. On the HPCC a link to the team's shared folder (section below). | no |
 | `dataset/` | Our clips and their labels: `JPEGImages/<clip>/` frames, `Annotations/<clip>/` masks (pixel value = cluster number), `clips.json` (split, source video, draft or done, who labels it). On the HPCC a link to the team's shared folder. | no |
-| `results/` | Every output (next table). | `yolo11/CodyKresta_1025/`, `yolo26/CodyKresta_1025/` |
+| `results/` | Every output (next table). | no; the latest leaderboard is kept in [`../results/`](../results/README.md) |
 | `predictions/<model>/` | What each model drew on the clips, in the format of `Annotations/`; the leaderboard scores these. | no |
 | `boxes/<detector>/` | Each detector's boxes on the labelled val clips (`fruit.py boxes`), which SAM 3 follows in `run.py clips --boxes`. | no |
 | `models/` | Fine-tuned SAM 2.1 weights, each with a `.json` recipe. | no |

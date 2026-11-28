@@ -24,34 +24,22 @@ desktop.ini
 .env.*
 *.key
 
-# data/ (data/README.md): in git only the WGISD YOLO labels with the 27 test photos, the YOLO11 training run,
-# and the per-frame counts of the YOLO11 and YOLO26 runs on the partner's DJI videos.
-# data/get_wgisd.py fetches the WGISD dataset itself and the training photos.
-data/videos
-data/dataset
-data/wgisd
+# data/ (data/README.md). In git: its guide and scripts, the WGISD YOLO labels with the
+# 27 test photos, and the YOLO11 training run. Everything else under data/ stays out:
+# the partner's video, our clips and every model's output.
+data/*
+!data/README.md
+!data/get_wgisd.py
+!data/wgisd_files.sha256
+!data/wgisd_yolo/
 data/wgisd_yolo/images/train/
 data/wgisd_yolo/images/val/
-data/predictions/
-data/boxes/
-data/models/
+data/wgisd_yolo/preview/
+!data/runs/
 data/runs/*
 !data/runs/yolo11/
 data/runs/yolo11/*
 !data/runs/yolo11/wgisd/
-data/demo/
-data/*_demo/
-data/count_test/
-data/yolo_dataset/
-data/sam3_dataset/
-data/wgisd_yolo/preview/
-data/results/*
-!data/results/yolo11/
-data/results/yolo11/*
-!data/results/yolo11/CodyKresta_1025/
-!data/results/yolo26/
-data/results/yolo26/*
-!data/results/yolo26/CodyKresta_1025/
 *.cache
 
 # Model weights: only the two small committed YOLO models; SAM 2.1, SAM 3 and SAM 3.1 weights go on a GitHub Release
