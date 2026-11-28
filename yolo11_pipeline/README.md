@@ -10,7 +10,7 @@ On a laptop: [INSTALL.md](INSTALL.md).
 
 ## On the MSU HPCC
 
-Set up once: [`../hpcc/README.md`](../hpcc/README.md), step 1. The SAM 2.1 environment it builds runs this folder too. Every block below can be pasted as it is into a terminal on a development node: log in, then `ssh dev-amd24-h200`.
+Set up once: [`../hpcc/README.md`](../hpcc/README.md), step 1. It builds this folder's environment, `~/envs/fruit_yolo11`. Every block below can be pasted as it is into a terminal on a development node: log in, then `ssh dev-amd24-h200`.
 
 ### 1. Score the shipped model
 
@@ -134,7 +134,7 @@ The input size matters because a model trained on photos only sees clusters of a
 | `video.py` | Counts the clusters in a video, or in every video of a folder: annotated video, per-frame counts, the total. |
 | `pipeline.py` | The names every script uses (the model file, the data folder, where runs and results go) and `load()`, which opens a weights file and says what it is. |
 | `model/` | The model this pipeline ships ([model/README.md](model/README.md)). |
-| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a batch job, `setup_env.sh` for an environment of its own. What each one does and how to change the environment: [`../hpcc/README.md`](../hpcc/README.md#the-environments). |
+| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a batch job, `setup_env.sh` builds the environment. What each one does and how to change the environment: [`../hpcc/README.md`](../hpcc/README.md#the-environments). |
 | `tests/` | `python -m unittest discover -s tests` |
 | `requirements.txt` | Python packages, with what each one is for. |
 

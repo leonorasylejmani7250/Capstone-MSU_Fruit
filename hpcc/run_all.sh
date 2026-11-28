@@ -87,6 +87,10 @@ J_SAM2_MORE=$(submit "$SAM2" "--dependency=afterany:$J_SAM2" hpcc/run.sb train \
 echo "job $J_SAM2_MORE: SAM 2.1  the same training again, after job $J_SAM2: it goes on" \
     "where that job stopped if 4 hours were not enough"
 
+# The two YOLO models are fine-tuned by the SAM 2.1 pipeline (train-detector), in its
+# environment: its code reads our labels and writes them as a YOLO dataset, and it
+# scores the detectors on the leaderboard. Training on WGISD, scoring on WGISD and
+# counting in video run in each YOLO pipeline's own environment.
 J_Y26=$(submit "$SAM2" --time=02:00:00 hpcc/run.sb train-detector \
     --base "$YOLO26_MODEL" --epochs "$EPOCHS" --name "yolo26_$RUN")
 echo "job $J_Y26: YOLO26   fine-tune on our clips from yolo26_pipeline/model/best.pt" \

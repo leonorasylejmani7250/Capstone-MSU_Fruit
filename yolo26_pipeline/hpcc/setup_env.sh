@@ -1,8 +1,7 @@
 #!/bin/bash --login
-# Build an environment of its own for the YOLO26 pipeline on the MSU HPCC. This is
-# optional, and hpcc/setup.sh does not run it: the SAM 2.1 environment holds Ultralytics
-# and runs this folder's scripts. Build this one to change this pipeline's packages
-# without touching SAM 2.1. Run it on a development node (those have internet access):
+# Build the YOLO26 environment on the MSU HPCC, once per person. hpcc/setup.sh in the
+# repository folder runs this script. It can also be run by itself, on a development
+# node (those have internet access):
 #
 #    ssh dev-amd24-h200
 #    cd ~/Capstone-MSU_Fruit/yolo26_pipeline
@@ -10,9 +9,9 @@
 #
 # It makes ~/envs/fruit_yolo26, a conda environment with Python 3.12, PyTorch and the
 # packages of requirements.txt, and fetches Ultralytics' base weights into this folder.
-# It takes about 10 minutes and is safe to run again. Once the environment exists,
-# activate.sh and run.sb of this folder and hpcc/count_rows.sh use it; deleting the
-# folder goes back to the SAM 2.1 environment.
+# It takes about 10 minutes and is safe to run again. activate.sh and run.sb of this
+# folder and hpcc/count_rows.sh use this environment. Until it has been built they run
+# in the SAM 2.1 environment, which holds Ultralytics too, and say so.
 #
 # How to change the environment: hpcc/README.md in the repository folder, "The
 # environments".

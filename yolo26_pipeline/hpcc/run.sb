@@ -29,9 +29,12 @@ if [ ! -f "$CODE_DIR/train.py" ]; then
     exit 1
 fi
 
-# This folder's own environment if it has been built, else the SAM 2.1 environment.
+# This folder's own environment. Until hpcc/setup_env.sh has built it, the SAM 2.1
+# environment stands in, and the log says so.
 YOLO26_ENV_DIR="${YOLO26_ENV_DIR:-$HOME/envs/fruit_yolo26}"
 if [ ! -x "$YOLO26_ENV_DIR/bin/python" ]; then
+    echo "No environment at $YOLO26_ENV_DIR yet: this job runs in the SAM 2.1" \
+        "environment. To build this folder's own: bash hpcc/setup_env.sh"
     YOLO26_ENV_DIR="$(
         source "$CODE_DIR/../sam2_pipeline/hpcc/config.sh" && echo "$ENV_DIR"
     )"

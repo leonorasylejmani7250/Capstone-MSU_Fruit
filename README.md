@@ -24,12 +24,12 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/setup.sh
 ```
 
-The first line copies this repository into your HPCC home folder; `--filter=blob:none` leaves the old versions of files on GitHub, which keeps the download small. `hpcc/setup.sh` then gets your HPCC account ready for the pipelines, in 30 to 60 minutes. It runs on the HPCC only: nothing is installed or changed on your own computer. It does two things:
+The first line copies this repository into your HPCC home folder; `--filter=blob:none` leaves the old versions of files on GitHub, which keeps the download small. `hpcc/setup.sh` then gets your HPCC account ready for the pipelines, in one to one and a half hours. It runs on the HPCC only: nothing is installed or changed on your own computer. It does two things:
 
 - **Shared data**: `data/videos`, `data/dataset` and `data/wgisd` become links to the folders of the same names in `/mnt/research/MSU-Fruit`, so the team has one copy of the video, one set of clips and labels and one copy of the public WGISD dataset, which is fetched if it is not there yet. Videos or clips already in the clone move there first. Everything else in `data/` stays in the clone: each person's own runs and results. You have to be a member of the `MSU-Fruit` research space: if you are not, the script stops here and nothing has been changed.
-- **Environments**: `~/envs/fruit_sam2` for SAM 2.1, which also runs the YOLO pipelines, then `~/envs/fruit_sam3` and `~/envs/fruit_sam3_1`. An environment is a folder with its own Python and packages, apart from the HPCC's software. With the first one come Meta's SAM 2 code and the pretrained weights, in `~/.fruit_sam2`, and a Jupyter kernel, so that a notebook can run in that environment.
+- **Environments**: one for each model, under `~/envs/`: `fruit_sam2`, `fruit_sam3`, `fruit_sam3_1`, `fruit_yolo26` and `fruit_yolo11`, and `fruit_results` for the results page. An environment is a folder with its own Python and packages, apart from the HPCC's software and from the other environments, so a package that one model needs cannot break another model. With the SAM 2.1 one come Meta's SAM 2 code and the pretrained weights, in `~/.fruit_sam2`, and a Jupyter kernel, so that a notebook can run in that environment.
 
-All of it takes about 25 GB of the 100 GB in your home folder. The script needs no administrator rights, changes no login file such as `~/.bashrc`, submits no jobs and asks no questions. [`hpcc/README.md`](hpcc/README.md#what-setupsh-does) lists every folder it makes, where each download comes from and how to remove it all, and says [what each environment file does and how to change it](hpcc/README.md#the-environments).
+All of it takes about 40 GB of the 100 GB in your home folder. The script needs no administrator rights, changes no login file such as `~/.bashrc`, submits no jobs and asks no questions. [`hpcc/README.md`](hpcc/README.md#what-setupsh-does) lists every folder it makes, where each download comes from and how to remove it all, and says [what each environment file does and how to change it](hpcc/README.md#the-environments).
 
 **Meta's weights for SAM 3 and SAM 3.1.** Request access at [facebook/sam3](https://huggingface.co/facebook/sam3) and [facebook/sam3.1](https://huggingface.co/facebook/sam3.1) with one Hugging Face account and wait for the two approval emails. Then log in, once. It asks for a token: make one at <https://huggingface.co/settings/tokens> and paste it.
 
@@ -70,7 +70,7 @@ Steps 4 and 5 submit batch jobs and return at once; `squeue --me` lists the jobs
 
 ## The pipelines
 
-One folder per model, one shared `data/` folder. Each folder's README has that pipeline's own steps for the HPCC, as blocks to paste.
+One folder and one environment per model, one shared `data/` folder. Each folder's README has that pipeline's own steps for the HPCC, as blocks to paste. A new model is added the same way: [`hpcc/README.md`, "Adding a model"](hpcc/README.md#adding-a-model).
 
 | Pipeline | What it does | On a laptop |
 |---|---|---|
@@ -95,7 +95,7 @@ Capstone-MSU_Fruit/
 │   ├── predictions/   every model's masks on the clips, what the leaderboard scores
 │   └── results/       the leaderboard, the cluster counts, then sam2/ sam3/ sam3_1/ yolo26/ yolo11/
 ├── reproducibility/   every guide as one file, pinned to a commit (README.md, "Reproducibility")
-├── results/           the latest training round, explained: RESULTS.md, its table, its figures (results/README.md)
+├── results/           the latest training round, explained: RESULTS.md, its table, its figures, the scripts that make them (results/README.md)
 ├── sam2_pipeline/     code, install guide, environment, model/
 ├── sam3_pipeline/     code, guide, model/
 ├── sam3_1_pipeline/   the same scripts for SAM 3.1
@@ -104,7 +104,7 @@ Capstone-MSU_Fruit/
 └── hpcc/              setup.sh, run_all.sh, count_rows.sh: the workflow as HPCC batch jobs
 ```
 
-Three rules: code lives in `<pipeline>/`; everything it reads or writes lives in `data/`; `<pipeline>/model/` holds the model that pipeline ships. `results/` stands outside them: it keeps the latest round's table and figures in git, with the script that draws them.
+Four rules: code lives in `<pipeline>/`; each pipeline runs in an environment of its own; everything it reads or writes lives in `data/`; `<pipeline>/model/` holds the model that pipeline ships. `results/` stands outside them: it keeps the latest round's table and figures in git, with the scripts that make them.
 
 ## Reproducibility
 

@@ -33,9 +33,10 @@ tqdm
 # The labelling screen in the notebook.
 anywidget
 ipywidgets
-# The YOLO detectors: Ultralytics itself, the matching step its tracker needs, and the
-# text encoder behind YOLOE's text prompt. Having them here is also what lets this
-# environment run the two YOLO pipelines.
+# The YOLO detector in front of SAM 2.1: Ultralytics itself, the matching step its
+# tracker needs, and the text encoder behind YOLOE's text prompt. train-detector and the
+# detector rows of the leaderboard use them too. The YOLO26 and YOLO11 pipelines have
+# environments of their own (their requirements.txt).
 ultralytics
 lap>=0.5.12
 git+https://github.com/ultralytics/CLIP.git

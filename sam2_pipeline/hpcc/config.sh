@@ -1,9 +1,10 @@
 # Settings shared by every HPCC script of the repository. The paths are on the HPCC.
 #
-# setup_env.sh, activate.sh and run.sb of this folder read this file, and so do the YOLO
-# pipelines' scripts, hpcc/run_all.sh and hpcc/count_rows.sh. After changing FRUIT_BASE
-# or ENV_DIR, run `bash hpcc/setup_env.sh` again so that they exist in the new place.
-# The notebook does not read this file.
+# setup_env.sh, activate.sh and run.sb of this folder read this file, and so do
+# hpcc/run_all.sh and hpcc/count_rows.sh. The scripts of the YOLO pipelines and of
+# results/ read it while their own environment has not been built. After changing
+# FRUIT_BASE or ENV_DIR, run `bash hpcc/setup_env.sh` again so that they exist in the
+# new place. The notebook does not read this file.
 
 # The project folder: videos/, dataset/, predictions/, models/, results/, runs/.
 # Default: the data/ folder of this clone, which every pipeline uses. Do not move it to

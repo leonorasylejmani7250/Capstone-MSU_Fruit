@@ -54,14 +54,18 @@ for name in yolo26 yolo11; do
     var="$(echo "$name" | tr a-z A-Z)_ENV_DIR"
     env="$HOME/envs/fruit_$name"
 
-    # Without an environment of its own, a YOLO pipeline runs in the SAM 2.1
-    # environment.
-    [ -x "$env/bin/python" ] || env="$SAM2_ENV"
+    # Until a YOLO pipeline's own environment has been built (hpcc/setup.sh), its job
+    # runs in the SAM 2.1 environment, and the line below says so.
+    note=""
+    if [ ! -x "$env/bin/python" ]; then
+        note=" (in the SAM 2.1 environment: $env is not built yet)"
+        env="$SAM2_ENV"
+    fi
     flag=--video-dir
     [ -f "$VIDEOS" ] && flag=--video
     J=$(submit "$REPO/${name}_pipeline" --time=04:00:00 --export="ALL,$var=$env" \
         hpcc/run.sb video.py "$flag" "$VIDEOS")
-    echo "job $J: ${name^^}   tracker ids"
+    echo "job $J: ${name^^}   tracker ids$note"
     DEPS="$DEPS:$J"
 done
 

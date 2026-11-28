@@ -9,7 +9,7 @@
 #    bash hpcc/setup_env.sh
 #
 # It takes 10 to 20 minutes the first time and is safe to run again: it only adds what
-# is missing. The YOLO26 and YOLO11 pipelines run in this environment too.
+# is missing. The labelling notebook and the leaderboard run in this environment too.
 #
 # What it leaves in the account, what it does not do and how to change the environment:
 # hpcc/README.md in the repository folder, "What setup.sh does" and "The environments".
