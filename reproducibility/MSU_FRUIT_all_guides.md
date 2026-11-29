@@ -1,5 +1,5 @@
 # MSU FRUIT: HPCC instructions, labelling guide and pipeline guide
-The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `7eb2cc6`) as one file, in this order:
+The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `804c4ca`) as one file, in this order:
 
 1. [HPCC instructions](#hpcc-instructions): the whole workflow on the MSU HPCC, from logging in to the cluster counts
 2. [Labelling guide](#labelling-guide)
@@ -64,7 +64,7 @@ hf download facebook/sam3 sam3.pt --local-dir model
 hf download facebook/sam3.1 sam3.1_multiplex.pt --local-dir ../sam3_1_pipeline/model
 ```
 
-**GitHub, to publish from the HPCC.** A round's results page, its leaderboard and its models go to GitHub from the HPCC itself, so that publishing a round needs no second computer ([`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md), "After a new leaderboard"). For that the HPCC has to act on GitHub in your name, and you have to be a collaborator of the repository. Log in, once:
+**GitHub, to publish from the HPCC.** Only whoever publishes a round or sends a model to the team from the HPCC needs this; every other block of this guide runs without it. A round's results page, its leaderboard and its models go to GitHub from the HPCC itself, so that publishing a round needs no second computer ([`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md), "After a new leaderboard"). For that the HPCC has to act on GitHub in your name, and you have to be a collaborator of the repository. Log in, once:
 
 ```bash
 cd ~/Capstone-MSU_Fruit/results
@@ -96,11 +96,11 @@ After a pull that adds a model or an environment, `bash hpcc/setup.sh` builds th
 
 ### 2. Bring in the video
 
-[`data/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/data/README.md), "Video from SharePoint".
+Once for the team, and again when the partner sends new video: the video goes from SharePoint to the team's shared folder with Globus, then one block cuts it into clips. [`data/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/data/README.md#video-from-sharepoint), "Video from SharePoint", has the three steps and the block. When a teammate has done it, there is nothing to do here: your clone reads the same folder.
 
 ### 3. Label clips
 
-[`LABELLING.md`](#labelling-guide). Labels made in Roboflow or CVAT come in with `fruit.py import-coco` / `import-yolo` ([`sam2_pipeline/README.md`](#sam-21-pipeline), "Labels made elsewhere").
+In a Jupyter notebook on the HPCC you draw one box around each cluster, and SAM 2.1 outlines it and follows it through the clip: [`LABELLING.md`](#labelling-guide). The `val` clips come first, at least 8 from at least 2 videos, then as many `train` clips as you can. Labels made in Roboflow or CVAT come in with `fruit.py import-coco` / `import-yolo` ([`sam2_pipeline/README.md`](#labels-made-elsewhere), "Labels made elsewhere").
 
 ### 4. Fine-tune every model and score them all
 
@@ -109,7 +109,7 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v1
 ```
 
-It submits a chain of batch jobs and returns at once. Run it once per name: while that name's jobs are queued or running, a second call stops and prints the line that cancels them. SAM 2.1 is two jobs: a job has 4 hours, and the second goes on where the first stopped if that was not enough. Every model learns from the labelled `train` clips. The last job scores all of them on the `val` clips, next to the models that were not fine-tuned: `data/results/leaderboard_val.csv`. Each row says what the model is: `· pretrained`, `· trained on WGISD`, `· zero-shot`, or `→ fine-tuned on our clips (<name>)`.
+It submits a chain of batch jobs, prints one line per job and returns at once. Run it once per name: while that name's jobs are queued or running, a second call stops and prints the line that cancels them. SAM 2.1 is two jobs: a job has 4 hours, and the second goes on where the first stopped if that was not enough. With the defaults the chain takes 4 to 8 hours once its jobs have started, most of it the SAM 2.1 training; [Watch the jobs](#watch-the-jobs) has the two lines that show where it stands. Every model learns from the labelled `train` clips. The last job scores all of them on the `val` clips, next to the models that were not fine-tuned: `data/results/leaderboard_val.csv`. Each row says what the model is: `· pretrained`, `· trained on WGISD`, `· zero-shot`, or `→ fine-tuned on our clips (<name>)`.
 
 | Model | Starts from | Fine-tuned model |
 |---|---|---|
@@ -126,9 +126,17 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v2 5000 150 30
 ```
 
-**Write the round up.** [`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard, and a third publishes the page and the leaderboard from the HPCC.
+When `squeue --me` lists none of the jobs any more, the round is done and `data/results/leaderboard_val.csv` is its leaderboard. Two things follow.
 
-**Ship a winner.** Copy it into its pipeline's `model/` folder (a YOLO model over `model/best.pt`) and fill in that folder's README, which also says how the model reaches the team: a YOLO model through git, a SAM model on the round's release. Step 5 counts with the models in the `model/` folders.
+**Write the round up.** [`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md#after-a-new-leaderboard), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard, and a third publishes the page and the leaderboard from the HPCC.
+
+**Ship a winner.** Step 5 counts with the models in the `model/` folders.
+
+- **SAM 3, SAM 3.1:** the fine-tuned model is in its pipeline's `model/` folder already, and `run.py` uses the newest file there.
+- **SAM 2.1:** copy the fine-tuned `.pt` and its `.json` from `data/models/` into `sam2_pipeline/model/`.
+- **YOLO26, YOLO11:** nothing to copy. `model/best.pt` stays the WGISD model: the leaderboard calls it `· trained on WGISD`, and the next round starts from it. A YOLO fine-tuned on our clips stays in `data/runs/` and counts a video when it is named, with `--model` in its own pipeline (step 4 of its README) or `--detector` in the SAM 2.1 pipeline (step 5 of its README).
+
+Then fill in the table of that `model/` folder's README, which also has the block that puts a SAM model on the round's release for the team.
 
 ### 5. Count the clusters in every video
 
@@ -136,6 +144,8 @@ bash hpcc/run_all.sh grapes_v2 5000 150 30
 cd ~/Capstone-MSU_Fruit
 bash hpcc/count_rows.sh
 ```
+
+It submits the batch jobs, prints one line per job and returns at once: one job per pipeline, each with 4 hours, and one that writes the table when they have ended.
 
 One folder under `data/videos`, or one video:
 
@@ -189,7 +199,7 @@ Each pipeline's README has its own steps as blocks to paste: [SAM 2.1](#sam-21-p
 - **SAM 2.1:** start at 3000 steps; then `--lr`, `--encoder yes` (trains the image backbone too; needs a 40 GB GPU) and `--init` (continue from an earlier run). `python fruit.py train --help`.
 - **YOLO on our clips:** `train-detector` trains at 1280 px for 100 epochs; next try `--epochs 200`, or a bigger base (`--base yolo26s-seg.pt`).
 - **SAM 3 and SAM 3.1:** `finetune.py --epochs 40`, or `--resolution 768` if the GPU runs out of memory.
-- **The video pipeline with both fine-tuned:** [`sam2_pipeline/README.md`](#sam-21-pipeline), step 5. To score that pair on the leaderboard, switch on the commented entry at the end of `sam2_pipeline/configs/lineup.yaml`.
+- **The video pipeline with both fine-tuned:** [`sam2_pipeline/README.md`](#sam-21-pipeline), step 5. To score that pair on the leaderboard, switch on its entry in `sam2_pipeline/configs/lineup.yaml`, the first one under "more you can switch on": delete the `# ` at the start of its four lines and put the run's name in place of `grapes_v1`. Then run the leaderboard again ([`sam2_pipeline/README.md`](#4-the-leaderboard), step 4).
 
 ### What `setup.sh` does
 
@@ -324,6 +334,7 @@ A new model gets a folder of its own and an environment of its own. Nothing chan
 | `No environment at … yet: the SAM 2.1 environment stands in` | Nothing is wrong: the run goes on in the SAM 2.1 environment. To give the folder its own, on a development node: `bash hpcc/setup.sh`. |
 | `WGISD is not complete yet` at the end of the setup, or `No training photos in …` | On a development node, in `sam2_pipeline/` after `source hpcc/activate.sh`: `python ../data/get_wgisd.py`. It goes on where it stopped. |
 | `401` or `GatedRepoError` from `hf download` | Access to that model is not approved yet, or `hf auth login` was not done (step 1). |
+| After step 5 `cluster_counts_by_video.csv` lacks SAM 3.1 totals, and the `sam3_1-…` log says `skipped: No points are provided; please add points first` | Meta's tracker stopped on those videos. [`sam3_1_pipeline/README.md`](#sam-31-pipeline), "If something goes wrong", says how to count them with Meta's released weights. |
 | `gh: command not found`, or `gh is not in this environment` | `gh` is in the results environment, which has not been built yet or was built before `gh` was part of it. On a development node, in `results/`: `bash hpcc/setup_env.sh`. |
 | `Not ready to publish from this clone` | Each line under it names what is missing. The GitHub login and your name for commits are the two blocks of step 1. |
 | `could not read Username for 'https://github.com'` from `git push` | git does not use your GitHub login. In `results/`, after `source hpcc/activate.sh`: `gh auth setup-git`. |
@@ -348,7 +359,7 @@ A cluster is what the vine carries when the video was shot: early in the season 
 
 On the MSU HPCC, after `bash hpcc/setup.sh` ([hpcc/README.md](#hpcc-instructions)) and with video in `data/videos/`:
 
-1. <https://ondemand.hpcc.msu.edu> ▸ *Interactive Apps* ▸ *Jupyter*. Jupyter location: *Conda Environment using Miniforge3 module*, environment `~/envs/fruit_sam2`. *Advanced Options*: 1 GPU. 2 to 4 hours. *Launch*, then *Connect*.
+1. <https://ondemand.hpcc.msu.edu> ▸ *Interactive Apps* ▸ *Jupyter*. In the form: 3 hours (a session of under four hours starts much sooner), 4 cores, 16 GB of memory, Jupyter Lab ticked; Jupyter location *Conda Environment using Miniforge3 module*, with the environment `~/envs/fruit_sam2`; *Use GPUs* ticked, *Number of GPUs* 1, *GPU type* `h200`, `a100` or `l40s`. *Launch*, then *Connect* when the session is running. When its hours are up, start another: the labelling screen saves every change at once.
 2. Open `Capstone-MSU_Fruit/sam2_pipeline/notebooks/MSU_FRUIT_SAM2_pipeline.ipynb`.
 3. In cell **A · Settings** untick `DEMO` and set `PROJECT_DIR` to `~/Capstone-MSU_Fruit/data`.
 4. Click the cell **Step 3b · Label**, choose *Run ▸ Run All Above Selected Cell*, then run the cell itself. The cells above it cut the videos into clips (16 frames each) the first time.
@@ -594,7 +605,7 @@ COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and 
 | **zero-shot** | No training: SAM 3, SAM 3.1 or YOLOE finding clusters from the text "grape cluster". |
 | **prompted / automatic** | The two leaderboards: a model shown each cluster once (SAM 2.1, J&F score) vs a model that must find them itself (everything else, F1 score). |
 
-### When something goes wrong
+### If something goes wrong
 
 | What you see | Do this |
 |---|---|
@@ -762,11 +773,12 @@ With the defaults that is 2,000 training steps or more, about a second each on a
 
 ### On another computer
 
-It needs an NVIDIA GPU with CUDA 12.6 or newer (not a CPU, not a Mac), Python 3.12 or newer, and access to the weights: request it at [facebook/sam3](https://huggingface.co/facebook/sam3) on Hugging Face and wait for the approval email. On a Linux machine, not on the HPCC:
+It needs an NVIDIA GPU with CUDA 12.6 or newer (not a CPU, not a Mac), Python 3.12 as `python3` (`python3 --version` says which it is), and access to the weights: request it at [facebook/sam3](https://huggingface.co/facebook/sam3) on Hugging Face and wait for the approval email. On a Linux machine. **Not on the HPCC**, where `hpcc/setup.sh` has built the environment already:
 
 ```bash
+git clone --filter=blob:none https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit.git
 cd Capstone-MSU_Fruit/sam3_pipeline
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
@@ -774,13 +786,16 @@ python -m pip install -r requirements.txt
 hf auth login
 ```
 
+The last line asks for a token: make one at <https://huggingface.co/settings/tokens> and paste it. `cu126` is the CUDA 12.6 build of PyTorch; a newer card can need `cu128` in its place. Then, in the same terminal, the weights (3 to 4 GB):
+
 ```bash
 hf download facebook/sam3 sam3.pt --local-dir model
 ```
 
-Use the CUDA build of PyTorch that matches the machine (`cu126`, or `cu128` on newer cards). Then the commands are the ones above without the `source hpcc/activate.sh` and `sbatch` parts: `python run.py video <video>`, `python run.py clips`, `python finetune.py --run grapes_v1`, and `python fruit.py evaluate` in `../sam2_pipeline`.
+The commands are then the ones above without the `source hpcc/activate.sh` and `sbatch` parts: `python run.py video` and the path of a video, `python run.py clips`, `python finetune.py --run grapes_v1`. In a new terminal, `source .venv/bin/activate` in this folder comes first.
 
-Colab: *Runtime ▸ Change runtime type ▸ T4 GPU*, then `!git clone --filter=blob:none https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit.git && cd Capstone-MSU_Fruit/sam3_pipeline && pip install -q -r requirements.txt`, then `from huggingface_hub import login; login()`. Copy `data/dataset/` from Drive into the clone's `data/`.
+- `run.py clips` and `finetune.py` need our labelled clips, which are not in git: copy `dataset/` from the team's shared folder on the HPCC, `/mnt/research/MSU-Fruit/dataset`, into the clone's `data/`.
+- The leaderboard, `python fruit.py evaluate` in `../sam2_pipeline`, runs in that pipeline's own environment: [`../sam2_pipeline/INSTALL.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/sam2_pipeline/INSTALL.md).
 
 ### If something goes wrong
 
@@ -920,11 +935,12 @@ With the defaults that is 2,000 training steps or more, about a second each on a
 
 ### On another computer
 
-It needs an NVIDIA GPU with CUDA 12.6 or newer (not a CPU, not a Mac), Python 3.12 or newer, and access to the weights: request it at [facebook/sam3.1](https://huggingface.co/facebook/sam3.1) on Hugging Face and wait for the approval email. On a Linux machine, not on the HPCC:
+It needs an NVIDIA GPU with CUDA 12.6 or newer (not a CPU, not a Mac), Python 3.12 as `python3` (`python3 --version` says which it is), and access to the weights: request it at [facebook/sam3.1](https://huggingface.co/facebook/sam3.1) on Hugging Face and wait for the approval email. On a Linux machine. **Not on the HPCC**, where `hpcc/setup.sh` has built the environment already:
 
 ```bash
+git clone --filter=blob:none https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit.git
 cd Capstone-MSU_Fruit/sam3_1_pipeline
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
@@ -932,13 +948,16 @@ python -m pip install -r requirements.txt
 hf auth login
 ```
 
+The last line asks for a token: make one at <https://huggingface.co/settings/tokens> and paste it. `cu126` is the CUDA 12.6 build of PyTorch; a newer card can need `cu128` in its place. Then, in the same terminal, the weights (3 to 4 GB):
+
 ```bash
 hf download facebook/sam3.1 sam3.1_multiplex.pt --local-dir model
 ```
 
-Use the CUDA build of PyTorch that matches the machine (`cu126`, or `cu128` on newer cards). Then the commands are the ones above without the `source hpcc/activate.sh` and `sbatch` parts: `python run.py video <video>`, `python run.py clips`, `python finetune.py --run grapes_v1`, and `python fruit.py evaluate` in `../sam2_pipeline`.
+The commands are then the ones above without the `source hpcc/activate.sh` and `sbatch` parts: `python run.py video` and the path of a video, `python run.py clips`, `python finetune.py --run grapes_v1`. In a new terminal, `source .venv/bin/activate` in this folder comes first.
 
-Colab: *Runtime ▸ Change runtime type ▸ T4 GPU*, then `!git clone --filter=blob:none https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit.git && cd Capstone-MSU_Fruit/sam3_1_pipeline && pip install -q -r requirements.txt`, then `from huggingface_hub import login; login()`. Copy `data/dataset/` from Drive into the clone's `data/`.
+- `run.py clips` and `finetune.py` need our labelled clips, which are not in git: copy `dataset/` from the team's shared folder on the HPCC, `/mnt/research/MSU-Fruit/dataset`, into the clone's `data/`.
+- The leaderboard, `python fruit.py evaluate` in `../sam2_pipeline`, runs in that pipeline's own environment: [`../sam2_pipeline/INSTALL.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/sam2_pipeline/INSTALL.md).
 
 ### If something goes wrong
 
@@ -948,6 +967,7 @@ Colab: *Runtime ▸ Change runtime type ▸ T4 GPU*, then `!git clone --filter=b
 | `can't open file …/run.py`, or `No module named 'sam3'` | Paste the whole block: it starts with the `cd` and `source hpcc/activate.sh` lines this folder needs. |
 | `401` / `GatedRepoError` on download | Access to `facebook/sam3.1` not approved yet, or `hf auth login` not done on this machine. |
 | `Killed` in the middle of a run in the terminal | The process used up the two hours of CPU time it gets on a development node. Submit the run as a batch job: `sbatch --time=04:00:00 hpcc/run.sb` and then the command without `python`. |
+| `No points are provided; please add points first` when counting a video, or `skipped: No points are provided …` in the log of a folder | Meta's tracker stopped on that video (seen with a fine-tuned model), so the video has no total. Count it with Meta's weights: the same command with `--checkpoint release` at the end. The total then goes under `SAM 3.1 · text 'grape cluster' · zero-shot`, the released model's name in the tables. |
 | `CUDA out of memory` | `run.py`: lower `--max-objects`, shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
 | `No module named sam3.train`, `psutil`, `einops`, `pycocotools` or `pkg_resources` | `python -m pip install -r requirements.txt`: it holds the `[train]` extra and the packages `sam3` imports without declaring them. |
 | The fine-tuning job fails with `training stops` after `matrix contains invalid numeric entries` or `Loss is nan` | On more than 20 training steps the model's output or the loss was not finite, or the weights themselves are no longer finite; the line with `training stops` says which. The last finished epoch is saved: make the model from it with `python finetune.py --run grapes_v1 --merge-only ../data/runs/sam3_1_grapes_v1/checkpoints/checkpoint.pt`. |
@@ -1104,7 +1124,7 @@ The model detects grape clusters, not berries. Outside the HPCC, fine-tuning on 
 
 ### If something goes wrong
 
-| Symptom | Fix |
+| What you see | Do this |
 | --- | --- |
 | `You are currently using a gateway node`, or `module(s) could not be loaded` | You are on a gateway node: `ssh dev-amd24-h200`, then paste the block again. |
 | `can't open file …/train.py`, or `No module named 'ultralytics'` | Paste the whole block: it starts with the `cd` and `source hpcc/activate.sh` lines this folder needs. |
@@ -1268,7 +1288,7 @@ The model detects grape clusters, not berries. Outside the HPCC, fine-tuning on 
 
 ### If something goes wrong
 
-| Symptom | Fix |
+| What you see | Do this |
 | --- | --- |
 | `You are currently using a gateway node`, or `module(s) could not be loaded` | You are on a gateway node: `ssh dev-amd24-h200`, then paste the block again. |
 | `can't open file …/train.py`, or `No module named 'ultralytics'` | Paste the whole block: it starts with the `cd` and `source hpcc/activate.sh` lines this folder needs. |
