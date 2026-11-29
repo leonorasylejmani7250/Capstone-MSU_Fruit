@@ -51,7 +51,7 @@ hf download facebook/sam3 sam3.pt --local-dir model
 hf download facebook/sam3.1 sam3.1_multiplex.pt --local-dir ../sam3_1_pipeline/model
 ```
 
-**GitHub, to publish from the HPCC.** A round's results page, its leaderboard and its models go to GitHub from the HPCC itself, so that publishing a round needs no second computer ([`results/README.md`](../results/README.md), "After a new leaderboard"). For that the HPCC has to act on GitHub in your name, and you have to be a collaborator of the repository. Log in, once:
+**GitHub, to publish from the HPCC.** Only whoever publishes a round or sends a model to the team from the HPCC needs this; every other block of this guide runs without it. A round's results page, its leaderboard and its models go to GitHub from the HPCC itself, so that publishing a round needs no second computer ([`results/README.md`](../results/README.md), "After a new leaderboard"). For that the HPCC has to act on GitHub in your name, and you have to be a collaborator of the repository. Log in, once:
 
 ```bash
 cd ~/Capstone-MSU_Fruit/results
@@ -83,11 +83,11 @@ After a pull that adds a model or an environment, `bash hpcc/setup.sh` builds th
 
 ## 2. Bring in the video
 
-[`data/README.md`](../data/README.md), "Video from SharePoint".
+Once for the team, and again when the partner sends new video: the video goes from SharePoint to the team's shared folder with Globus, then one block cuts it into clips. [`data/README.md`](../data/README.md#video-from-sharepoint), "Video from SharePoint", has the three steps and the block. When a teammate has done it, there is nothing to do here: your clone reads the same folder.
 
 ## 3. Label clips
 
-[`LABELLING.md`](../LABELLING.md). Labels made in Roboflow or CVAT come in with `fruit.py import-coco` / `import-yolo` ([`sam2_pipeline/README.md`](../sam2_pipeline/README.md), "Labels made elsewhere").
+In a Jupyter notebook on the HPCC you draw one box around each cluster, and SAM 2.1 outlines it and follows it through the clip: [`LABELLING.md`](../LABELLING.md). The `val` clips come first, at least 8 from at least 2 videos, then as many `train` clips as you can. Labels made in Roboflow or CVAT come in with `fruit.py import-coco` / `import-yolo` ([`sam2_pipeline/README.md`](../sam2_pipeline/README.md#labels-made-elsewhere), "Labels made elsewhere").
 
 ## 4. Fine-tune every model and score them all
 
@@ -96,7 +96,7 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v1
 ```
 
-It submits a chain of batch jobs and returns at once. Run it once per name: while that name's jobs are queued or running, a second call stops and prints the line that cancels them. SAM 2.1 is two jobs: a job has 4 hours, and the second goes on where the first stopped if that was not enough. Every model learns from the labelled `train` clips. The last job scores all of them on the `val` clips, next to the models that were not fine-tuned: `data/results/leaderboard_val.csv`. Each row says what the model is: `· pretrained`, `· trained on WGISD`, `· zero-shot`, or `→ fine-tuned on our clips (<name>)`.
+It submits a chain of batch jobs, prints one line per job and returns at once. Run it once per name: while that name's jobs are queued or running, a second call stops and prints the line that cancels them. SAM 2.1 is two jobs: a job has 4 hours, and the second goes on where the first stopped if that was not enough. With the defaults the chain takes 4 to 8 hours once its jobs have started, most of it the SAM 2.1 training; [Watch the jobs](#watch-the-jobs) has the two lines that show where it stands. Every model learns from the labelled `train` clips. The last job scores all of them on the `val` clips, next to the models that were not fine-tuned: `data/results/leaderboard_val.csv`. Each row says what the model is: `· pretrained`, `· trained on WGISD`, `· zero-shot`, or `→ fine-tuned on our clips (<name>)`.
 
 | Model | Starts from | Fine-tuned model |
 |---|---|---|
@@ -113,9 +113,17 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v2 5000 150 30
 ```
 
-**Write the round up.** [`results/README.md`](../results/README.md), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard, and a third publishes the page and the leaderboard from the HPCC.
+When `squeue --me` lists none of the jobs any more, the round is done and `data/results/leaderboard_val.csv` is its leaderboard. Two things follow.
 
-**Ship a winner.** Copy it into its pipeline's `model/` folder (a YOLO model over `model/best.pt`) and fill in that folder's README, which also says how the model reaches the team: a YOLO model through git, a SAM model on the round's release. Step 5 counts with the models in the `model/` folders.
+**Write the round up.** [`results/README.md`](../results/README.md#after-a-new-leaderboard), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard, and a third publishes the page and the leaderboard from the HPCC.
+
+**Ship a winner.** Step 5 counts with the models in the `model/` folders.
+
+- **SAM 3, SAM 3.1:** the fine-tuned model is in its pipeline's `model/` folder already, and `run.py` uses the newest file there.
+- **SAM 2.1:** copy the fine-tuned `.pt` and its `.json` from `data/models/` into `sam2_pipeline/model/`.
+- **YOLO26, YOLO11:** nothing to copy. `model/best.pt` stays the WGISD model: the leaderboard calls it `· trained on WGISD`, and the next round starts from it. A YOLO fine-tuned on our clips stays in `data/runs/` and counts a video when it is named, with `--model` in its own pipeline (step 4 of its README) or `--detector` in the SAM 2.1 pipeline (step 5 of its README).
+
+Then fill in the table of that `model/` folder's README, which also has the block that puts a SAM model on the round's release for the team.
 
 ## 5. Count the clusters in every video
 
@@ -123,6 +131,8 @@ bash hpcc/run_all.sh grapes_v2 5000 150 30
 cd ~/Capstone-MSU_Fruit
 bash hpcc/count_rows.sh
 ```
+
+It submits the batch jobs, prints one line per job and returns at once: one job per pipeline, each with 4 hours, and one that writes the table when they have ended.
 
 One folder under `data/videos`, or one video:
 
@@ -176,7 +186,7 @@ Each pipeline's README has its own steps as blocks to paste: [SAM 2.1](../sam2_p
 - **SAM 2.1:** start at 3000 steps; then `--lr`, `--encoder yes` (trains the image backbone too; needs a 40 GB GPU) and `--init` (continue from an earlier run). `python fruit.py train --help`.
 - **YOLO on our clips:** `train-detector` trains at 1280 px for 100 epochs; next try `--epochs 200`, or a bigger base (`--base yolo26s-seg.pt`).
 - **SAM 3 and SAM 3.1:** `finetune.py --epochs 40`, or `--resolution 768` if the GPU runs out of memory.
-- **The video pipeline with both fine-tuned:** [`sam2_pipeline/README.md`](../sam2_pipeline/README.md), step 5. To score that pair on the leaderboard, switch on the commented entry at the end of `sam2_pipeline/configs/lineup.yaml`.
+- **The video pipeline with both fine-tuned:** [`sam2_pipeline/README.md`](../sam2_pipeline/README.md), step 5. To score that pair on the leaderboard, switch on its entry in `sam2_pipeline/configs/lineup.yaml`, the first one under "more you can switch on": delete the `# ` at the start of its four lines and put the run's name in place of `grapes_v1`. Then run the leaderboard again ([`sam2_pipeline/README.md`](../sam2_pipeline/README.md#4-the-leaderboard), step 4).
 
 ## What `setup.sh` does
 
@@ -311,6 +321,7 @@ A new model gets a folder of its own and an environment of its own. Nothing chan
 | `No environment at … yet: the SAM 2.1 environment stands in` | Nothing is wrong: the run goes on in the SAM 2.1 environment. To give the folder its own, on a development node: `bash hpcc/setup.sh`. |
 | `WGISD is not complete yet` at the end of the setup, or `No training photos in …` | On a development node, in `sam2_pipeline/` after `source hpcc/activate.sh`: `python ../data/get_wgisd.py`. It goes on where it stopped. |
 | `401` or `GatedRepoError` from `hf download` | Access to that model is not approved yet, or `hf auth login` was not done (step 1). |
+| After step 5 `cluster_counts_by_video.csv` lacks SAM 3.1 totals, and the `sam3_1-…` log says `skipped: No points are provided; please add points first` | Meta's tracker stopped on those videos. [`sam3_1_pipeline/README.md`](../sam3_1_pipeline/README.md), "If something goes wrong", says how to count them with Meta's released weights. |
 | `gh: command not found`, or `gh is not in this environment` | `gh` is in the results environment, which has not been built yet or was built before `gh` was part of it. On a development node, in `results/`: `bash hpcc/setup_env.sh`. |
 | `Not ready to publish from this clone` | Each line under it names what is missing. The GitHub login and your name for commits are the two blocks of step 1. |
 | `could not read Username for 'https://github.com'` from `git push` | git does not use your GitHub login. In `results/`, after `source hpcc/activate.sh`: `gh auth setup-git`. |

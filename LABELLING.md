@@ -14,7 +14,7 @@ A cluster is what the vine carries when the video was shot: early in the season 
 
 On the MSU HPCC, after `bash hpcc/setup.sh` ([hpcc/README.md](hpcc/README.md)) and with video in `data/videos/`:
 
-1. <https://ondemand.hpcc.msu.edu> ▸ *Interactive Apps* ▸ *Jupyter*. Jupyter location: *Conda Environment using Miniforge3 module*, environment `~/envs/fruit_sam2`. *Advanced Options*: 1 GPU. 2 to 4 hours. *Launch*, then *Connect*.
+1. <https://ondemand.hpcc.msu.edu> ▸ *Interactive Apps* ▸ *Jupyter*. In the form: 3 hours (a session of under four hours starts much sooner), 4 cores, 16 GB of memory, Jupyter Lab ticked; Jupyter location *Conda Environment using Miniforge3 module*, with the environment `~/envs/fruit_sam2`; *Use GPUs* ticked, *Number of GPUs* 1, *GPU type* `h200`, `a100` or `l40s`. *Launch*, then *Connect* when the session is running. When its hours are up, start another: the labelling screen saves every change at once.
 2. Open `Capstone-MSU_Fruit/sam2_pipeline/notebooks/MSU_FRUIT_SAM2_pipeline.ipynb`.
 3. In cell **A · Settings** untick `DEMO` and set `PROJECT_DIR` to `~/Capstone-MSU_Fruit/data`.
 4. Click the cell **Step 3b · Label**, choose *Run ▸ Run All Above Selected Cell*, then run the cell itself. The cells above it cut the videos into clips (16 frames each) the first time.

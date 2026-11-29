@@ -84,7 +84,7 @@ Everything is on Drive, so after a disconnect **Run all** picks up where you wer
 
 ## 8. If something goes wrong
 
-| Problem | Fix |
+| What you see | Do this |
 |---|---|
 | `conda: command not found` | Windows: open the *Miniforge Prompt*. macOS/Linux: `~/miniforge3/bin/conda init "$(basename "$SHELL")"` once, then a new terminal. |
 | `Installing pip dependencies` spins for more than 30 minutes on a Mac | macOS 11 or 12: Ctrl+C, `rm -rf ./envs`, use the `PIP_ONLY_BINARY=…` command from section 3. |

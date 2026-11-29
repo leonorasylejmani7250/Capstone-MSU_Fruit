@@ -56,15 +56,17 @@ To bring in new video:
 3. **On the HPCC**, when the transfer is done, in a terminal on a development node ([`hpcc/README.md`](../hpcc/README.md), "Log in"):
 
    ```bash
-   chmod -R g+rwX /mnt/research/MSU-Fruit/videos
    cd ~/Capstone-MSU_Fruit/sam2_pipeline
    source hpcc/activate.sh
+   chmod -R g+rwX /mnt/research/MSU-Fruit/videos
    python fruit.py clips
    ```
 
+   The `chmod` line lets the rest of the team read and replace the files that arrived; for files a teammate brought in it prints `Operation not permitted`, which does no harm. `fruit.py clips` then cuts 16-frame clips from every video that has none yet and gives each new clip its split, `train` or `val`. It prints one line per video with the number of clips it cut, then the list of all clips and how many of them are labelled. The clips are in `dataset/`, ready to be labelled ([`../LABELLING.md`](../LABELLING.md)).
+
 Any folder structure and any file names work: every video under `videos/` is read, at any depth. Clips are named after the video's path, so two cameras' `DJI_0001.MP4` in different folders do not collide. A second `fruit.py clips` cuts clips only from new videos and never moves a clip between train and val. Footage that should not be used goes into a folder whose name starts with a dot, such as `videos/.unused/`.
 
-A single video from a laptop: OnDemand (*Files ▸ Upload*, under 1 GB), or `rsync -av row3.mp4 netid@rsync.hpcc.msu.edu:/mnt/research/MSU-Fruit/videos/` with your file and your NetID.
+A single video from a laptop, under 1 GB: in OnDemand (<https://ondemand.hpcc.msu.edu>) open *Files*, go to `/mnt/research/MSU-Fruit/videos` and *Upload*. A bigger one, in a terminal on the laptop: `rsync -av row3.mp4 netid@rsync.hpcc.msu.edu:/mnt/research/MSU-Fruit/videos/` with your file and your NetID. That gateway takes no password, only an SSH key, which ICER's page sets up: <https://docs.icer.msu.edu/SSH_Key-Based_Authentication/>. Then the block of step 3.
 
 ## Licences
 

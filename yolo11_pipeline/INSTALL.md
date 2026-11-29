@@ -66,7 +66,7 @@ Training, video, tracking and fine-tuning on our own footage: [README.md](README
 
 ## 6. If something goes wrong
 
-| Problem | Fix |
+| What you see | Do this |
 | --- | --- |
 | `python3` / `py` not found | Install Python from python.org and open a new terminal. |
 | `Activate.ps1 cannot be loaded` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or use `.\.venv\Scripts\python.exe` instead of `python`. |

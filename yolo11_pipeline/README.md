@@ -142,7 +142,7 @@ The model detects grape clusters, not berries. Outside the HPCC, fine-tuning on 
 
 ## If something goes wrong
 
-| Symptom | Fix |
+| What you see | Do this |
 | --- | --- |
 | `You are currently using a gateway node`, or `module(s) could not be loaded` | You are on a gateway node: `ssh dev-amd24-h200`, then paste the block again. |
 | `can't open file …/train.py`, or `No module named 'ultralytics'` | Paste the whole block: it starts with the `cd` and `source hpcc/activate.sh` lines this folder needs. |

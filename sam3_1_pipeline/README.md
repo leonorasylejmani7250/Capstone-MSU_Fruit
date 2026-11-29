@@ -116,11 +116,12 @@ With the defaults that is 2,000 training steps or more, about a second each on a
 
 ## On another computer
 
-It needs an NVIDIA GPU with CUDA 12.6 or newer (not a CPU, not a Mac), Python 3.12 or newer, and access to the weights: request it at [facebook/sam3.1](https://huggingface.co/facebook/sam3.1) on Hugging Face and wait for the approval email. On a Linux machine, not on the HPCC:
+It needs an NVIDIA GPU with CUDA 12.6 or newer (not a CPU, not a Mac), Python 3.12 as `python3` (`python3 --version` says which it is), and access to the weights: request it at [facebook/sam3.1](https://huggingface.co/facebook/sam3.1) on Hugging Face and wait for the approval email. On a Linux machine. **Not on the HPCC**, where `hpcc/setup.sh` has built the environment already:
 
 ```bash
+git clone --filter=blob:none https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit.git
 cd Capstone-MSU_Fruit/sam3_1_pipeline
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
@@ -128,13 +129,16 @@ python -m pip install -r requirements.txt
 hf auth login
 ```
 
+The last line asks for a token: make one at <https://huggingface.co/settings/tokens> and paste it. `cu126` is the CUDA 12.6 build of PyTorch; a newer card can need `cu128` in its place. Then, in the same terminal, the weights (3 to 4 GB):
+
 ```bash
 hf download facebook/sam3.1 sam3.1_multiplex.pt --local-dir model
 ```
 
-Use the CUDA build of PyTorch that matches the machine (`cu126`, or `cu128` on newer cards). Then the commands are the ones above without the `source hpcc/activate.sh` and `sbatch` parts: `python run.py video <video>`, `python run.py clips`, `python finetune.py --run grapes_v1`, and `python fruit.py evaluate` in `../sam2_pipeline`.
+The commands are then the ones above without the `source hpcc/activate.sh` and `sbatch` parts: `python run.py video` and the path of a video, `python run.py clips`, `python finetune.py --run grapes_v1`. In a new terminal, `source .venv/bin/activate` in this folder comes first.
 
-Colab: *Runtime ▸ Change runtime type ▸ T4 GPU*, then `!git clone --filter=blob:none https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit.git && cd Capstone-MSU_Fruit/sam3_1_pipeline && pip install -q -r requirements.txt`, then `from huggingface_hub import login; login()`. Copy `data/dataset/` from Drive into the clone's `data/`.
+- `run.py clips` and `finetune.py` need our labelled clips, which are not in git: copy `dataset/` from the team's shared folder on the HPCC, `/mnt/research/MSU-Fruit/dataset`, into the clone's `data/`.
+- The leaderboard, `python fruit.py evaluate` in `../sam2_pipeline`, runs in that pipeline's own environment: [`../sam2_pipeline/INSTALL.md`](../sam2_pipeline/INSTALL.md).
 
 ## If something goes wrong
 
@@ -144,6 +148,7 @@ Colab: *Runtime ▸ Change runtime type ▸ T4 GPU*, then `!git clone --filter=b
 | `can't open file …/run.py`, or `No module named 'sam3'` | Paste the whole block: it starts with the `cd` and `source hpcc/activate.sh` lines this folder needs. |
 | `401` / `GatedRepoError` on download | Access to `facebook/sam3.1` not approved yet, or `hf auth login` not done on this machine. |
 | `Killed` in the middle of a run in the terminal | The process used up the two hours of CPU time it gets on a development node. Submit the run as a batch job: `sbatch --time=04:00:00 hpcc/run.sb` and then the command without `python`. |
+| `No points are provided; please add points first` when counting a video, or `skipped: No points are provided …` in the log of a folder | Meta's tracker stopped on that video (seen with a fine-tuned model), so the video has no total. Count it with Meta's weights: the same command with `--checkpoint release` at the end. The total then goes under `SAM 3.1 · text 'grape cluster' · zero-shot`, the released model's name in the tables. |
 | `CUDA out of memory` | `run.py`: lower `--max-objects`, shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
 | `No module named sam3.train`, `psutil`, `einops`, `pycocotools` or `pkg_resources` | `python -m pip install -r requirements.txt`: it holds the `[train]` extra and the packages `sam3` imports without declaring them. |
 | The fine-tuning job fails with `training stops` after `matrix contains invalid numeric entries` or `Loss is nan` | On more than 20 training steps the model's output or the loss was not finite, or the weights themselves are no longer finite; the line with `training stops` says which. The last finished epoch is saved: make the model from it with `python finetune.py --run grapes_v1 --merge-only ../data/runs/sam3_1_grapes_v1/checkpoints/checkpoint.pt`. |
