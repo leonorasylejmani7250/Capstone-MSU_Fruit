@@ -16,7 +16,7 @@ Five steps. [`hpcc/README.md`](hpcc/README.md) has each one as a block to paste 
 | 4. Fine-tune every model and score them all | `bash hpcc/run_all.sh grapes_v1` | [`hpcc/README.md`](hpcc/README.md#4-fine-tune-every-model-and-score-them-all) |
 | 5. Count the clusters in every video, with every model | `bash hpcc/count_rows.sh` | [`hpcc/README.md`](hpcc/README.md#5-count-the-clusters-in-every-video) |
 
-Two results come out, both in `data/results/`: `leaderboard_val.csv` (how good each model is on our labelled clips) and `cluster_counts_by_video.csv` (each model's cluster total for each video).
+Two results come out, both in `data/results/`: `leaderboard_val.csv` (how good each model is on our labelled clips) and `cluster_counts_by_video.csv` (each model's cluster total for each video). The leaderboard is then written up and published from the HPCC itself, with no second computer: [`results/README.md`](results/README.md).
 
 ## The pipelines
 
@@ -45,7 +45,7 @@ Capstone-MSU_Fruit/
 │   ├── predictions/   every model's masks on the clips, what the leaderboard scores
 │   └── results/       the leaderboard, the cluster counts, then sam2/ sam3/ sam3_1/ yolo26/ yolo11/
 ├── reproducibility/   every guide as one file, pinned to a commit (reproducibility/README.md)
-├── results/           the latest training round, explained: RESULTS.md, its table, its figures, the scripts that make them (results/README.md)
+├── results/           the latest training round, explained: RESULTS.md, its table, its figures, the scripts that make and publish them (results/README.md)
 ├── sam2_pipeline/     code, install guide, environment, model/
 ├── sam3_pipeline/     code, guide, model/
 ├── sam3_1_pipeline/   the same scripts for SAM 3.1
@@ -54,7 +54,7 @@ Capstone-MSU_Fruit/
 └── hpcc/              setup.sh, run_all.sh, count_rows.sh: the workflow as HPCC batch jobs
 ```
 
-Four rules: code lives in `<pipeline>/`; each pipeline runs in an environment of its own; everything it reads or writes lives in `data/`; `<pipeline>/model/` holds the model that pipeline ships. `results/` stands outside them: it keeps the latest round's table and figures in git, with the scripts that make them.
+Four rules: code lives in `<pipeline>/`; each pipeline runs in an environment of its own; everything it reads or writes lives in `data/`; `<pipeline>/model/` holds the model that pipeline ships. `results/` stands outside them: it keeps the latest round's table and figures in git, with the scripts that make them and publish them from the HPCC.
 
 ## Reproducibility
 

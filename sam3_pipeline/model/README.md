@@ -8,7 +8,24 @@ Gated: request access at [facebook/sam3](https://huggingface.co/facebook/sam3), 
 
 ## Fine-tuned on our clips
 
-`python finetune.py --run <run>` writes `sam3_<run>.pt` here with a `.json` recipe (what it started from, the dataset, the settings). To share one, attach it to a GitHub Release of this repository (*Releases ▸ Draft a new release*) and put the link in the table. GitHub takes files up to 2 GiB, so the model goes up in parts (`split -b 1900M`), together with a `.sha256` checksum, its `.json` recipe and Meta's licence (`SAM_LICENSE.txt`, which has to go with every shared copy).
+`python finetune.py --run <run>` writes `sam3_<run>.pt` here with a `.json` recipe (what it started from, the dataset, the settings). To share one, add it to its round's release, from the computer that trained it. The release is made when the round's results page is published ([`../../results/README.md`](../../results/README.md), "After a new leaderboard"). GitHub takes files up to 2 GiB, so the model goes up in parts, together with a checksum, its `.json` recipe and Meta's licence, which has to go with every shared copy. With the run's name in place of `grapes_v1` in every line:
+
+```bash
+cd ~/Capstone-MSU_Fruit/sam3_pipeline/model
+source ../../results/hpcc/activate.sh
+sha256sum sam3_grapes_v1.pt > sam3_grapes_v1.pt.sha256
+split -b 1900M sam3_grapes_v1.pt sam3_grapes_v1.pt.part-
+curl -sL -o SAM_LICENSE.txt https://raw.githubusercontent.com/facebookresearch/sam3/main/LICENSE
+gh release upload grapes_v1 SAM_LICENSE.txt --clobber
+gh release upload grapes_v1 sam3_grapes_v1.pt.part-* sam3_grapes_v1.pt.sha256 sam3_grapes_v1.json
+```
+
+A few minutes for the 3 to 4 GB. It ends with `Successfully uploaded 4 assets to grapes_v1`. A model file the release already has is not replaced: the last command stops and names it. Then put the link in the table and remove the parts:
+
+```bash
+cd ~/Capstone-MSU_Fruit/sam3_pipeline/model
+rm sam3_grapes_v1.pt.part-*
+```
 
 | File | Started from | Trained on | Leaderboard F1 (release → fine-tuned) | Download |
 |---|---|---|---|---|

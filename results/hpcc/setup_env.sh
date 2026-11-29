@@ -7,9 +7,10 @@
 #    cd ~/Capstone-MSU_Fruit/results
 #    bash hpcc/setup_env.sh
 #
-# It makes one folder, ~/envs/fruit_results: a conda environment with Python 3.12 and
-# the packages of requirements.txt. No PyTorch and no model: the scripts of this folder
-# only read the leaderboard table. It takes a few minutes and is safe to run again.
+# It makes one folder, ~/envs/fruit_results: a conda environment with Python 3.12, the
+# packages of requirements.txt and gh, GitHub's command line. No PyTorch and no model:
+# the scripts of this folder read the leaderboard table, draw the results page from it
+# and publish the page. It takes a few minutes and is safe to run again.
 #
 # How to change the environment: hpcc/README.md in the repository folder, "The
 # environments".
@@ -38,9 +39,19 @@ python -m pip install --upgrade pip
 # 2. The packages of requirements.txt.
 python -m pip install -r "$CODE_DIR/requirements.txt"
 
-# 3. Check: a missing package fails here and not when the figures are drawn.
+# 3. gh, GitHub's command line. With it publish.py pushes the results page and puts the
+# leaderboard on the round's release from the HPCC, so a round needs no second computer.
+# gh is a program and not a Python package: conda fetches it from conda-forge, where
+# Python came from.
+if [ ! -x "$RESULTS_ENV_DIR/bin/gh" ]; then
+    conda install -y -p "$RESULTS_ENV_DIR" -c conda-forge gh
+fi
+
+# 4. Check: a missing package fails here and not when the figures are drawn.
 python -c "
 import matplotlib, numpy, PIL
 print('matplotlib', matplotlib.__version__, '· numpy', numpy.__version__, '· ok')
 "
-echo "Next, after a new leaderboard: results/README.md"
+gh --version | head -n 1
+echo "Next: log in to GitHub once (hpcc/README.md, step 1). Then, after a new" \
+    "leaderboard: results/README.md"

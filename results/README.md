@@ -1,10 +1,14 @@
 # results — the latest training round, explained
 
-[`RESULTS.md`](RESULTS.md) explains the leaderboard of the latest training round. `leaderboard_val.csv` is that round's table. `make_figures.py` draws the page's figures from it into `figures/`, and `make_tables.py` writes the page's tables. The text of the page is written by hand.
+[`RESULTS.md`](RESULTS.md) explains the leaderboard of the latest training round. `leaderboard_val.csv` is that round's table. `make_figures.py` draws the page's figures from it into `figures/`, `make_tables.py` writes the page's tables, and `publish.py` puts the page on GitHub. The text of the page is written by hand.
 
 ## After a new leaderboard
 
-The leaderboard is step 4 of [`../sam2_pipeline/README.md`](../sam2_pipeline/README.md#4-the-leaderboard). Then, on the HPCC:
+A round is written up and published on the HPCC, in the clone where its leaderboard was made. No file is carried to a second computer: the table, the figures, the commit, the push and the release all start in this folder.
+
+The leaderboard is step 4 of [`../sam2_pipeline/README.md`](../sam2_pipeline/README.md#4-the-leaderboard). Then:
+
+**1. Draw the figures and write the tables.**
 
 ```bash
 cd ~/Capstone-MSU_Fruit/results
@@ -14,13 +18,30 @@ python make_figures.py
 python make_tables.py
 ```
 
-A few seconds. Each script prints the rounds it shows and what it has made. Then:
+A few seconds. Each script prints the rounds it shows and what it has made.
 
-1. Read the text of `RESULTS.md` against the new tables and figures, and rewrite what no longer holds. Its headings and sentences name the rounds and quote numbers.
-2. Commit this folder.
-3. Attach `leaderboard_val.csv` to the round's GitHub release.
+**2. Rewrite the text.** Read the text of `RESULTS.md` against the new tables and figures, and rewrite what no longer holds. Its headings and sentences name the rounds and quote numbers. On the HPCC that is `nano RESULTS.md` in the terminal, or *Files* in OnDemand (<https://ondemand.hpcc.msu.edu>), which also shows the figures.
 
-On another computer: `python -m pip install -r requirements.txt` with Python 3.9 or newer, then the last two lines of the block.
+**3. Publish.**
+
+```bash
+cd ~/Capstone-MSU_Fruit/results
+source hpcc/activate.sh
+python publish.py
+```
+
+It prints every command it runs and ends with `Published.` and the addresses of the page and of the release. In this order it:
+
+- stops when the page is not the table's: tables or figures that were not made again, or a text that never names the new round;
+- commits what changed in this folder, and nothing else of the clone;
+- takes in what the team pushed in the meantime, then pushes;
+- puts `leaderboard_val.csv` on the round's GitHub release, which is named after the round, such as `grapes_v2`. A release that is not there yet is made on the commit just pushed. One that is there keeps its tag.
+
+`python publish.py --check` says what it would do and changes nothing. Run again after a correction to the page, `publish.py` sends the correction and leaves the rest of what GitHub has as it is. It needs the GitHub login of [`../hpcc/README.md`](../hpcc/README.md#1-set-up-once-per-person), step 1, once per person.
+
+The round's fine-tuned models go on the same release, each from its own folder: [SAM 2.1](../sam2_pipeline/model/README.md), [SAM 3](../sam3_pipeline/model/README.md), [SAM 3.1](../sam3_1_pipeline/model/README.md).
+
+**Without the HPCC.** The table is in git, so any one computer can make the figures and the tables again from a clone: `python -m pip install -r requirements.txt` with Python 3.9 or newer, then the last two lines of the first block.
 
 ## What the page shows
 
@@ -41,7 +62,9 @@ On another computer: `python -m pip install -r requirements.txt` with Python 3.9
 | `figures/detectors.png` | F1 of each detector alone and in front of each model that follows its boxes |
 | `figures/prompted.png` | J&F, J and F of each model that follows a person's box or click |
 
-The first four show the models whose parts come from one training round; a detector of one round in front of a model of another is in `detectors.png`. A figure the table has nothing for is not drawn: `rounds.png` needs models from two rounds. A model that lacks a number a figure needs is left out of that figure, and the script prints its name. Drawn again from the same table, the figures come out as they are; with another version of matplotlib a figure can differ by a pixel in its text, and git then shows it as changed.
+The first four show the models whose parts come from one training round; a detector of one round in front of a model of another is in `detectors.png`. A figure the table has nothing for is not drawn: `rounds.png` needs models from two rounds. A model that lacks a number a figure needs is left out of that figure, and the script prints its name.
+
+Every figure carries a note of the table and the rounds it was drawn from, inside the file. `publish.py` reads the note, so a figure of an earlier table is not published under a new one, whichever computer drew it. Drawn again from the same table, the figures come out as they are; with another version of matplotlib a figure can differ by a pixel in its text, and git then shows it as changed.
 
 ## The tables
 
@@ -62,9 +85,10 @@ The first four show the models whose parts come from one training round; a detec
 | `leaderboard_val.csv` | The leaderboard of the latest training round, as `fruit.py evaluate` wrote it. |
 | `make_figures.py` | Draws `figures/*.png`. |
 | `make_tables.py` | Writes the tables of `RESULTS.md`. |
-| `leaderboard.py` | How a line of the leaderboard is read: the model's name on the page, its training round, the rounds that are shown. Both scripts use it. |
+| `publish.py` | Commits this folder, pushes it and puts the table on the round's release. |
+| `leaderboard.py` | How a line of the leaderboard is read: the model's name on the page, its training round, the rounds that are shown. The three scripts use it. |
 | `requirements.txt` | The Python packages. |
-| `hpcc/` | On the HPCC: `setup_env.sh` builds the environment `~/envs/fruit_results`, `activate.sh` switches a terminal to it ([`../hpcc/README.md`](../hpcc/README.md#the-environments)). |
+| `hpcc/` | On the HPCC: `setup_env.sh` builds the environment `~/envs/fruit_results`, which also holds `gh`, GitHub's command line; `activate.sh` switches a terminal to it ([`../hpcc/README.md`](../hpcc/README.md#the-environments)). |
 | `tests/` | Checks of the scripts and of this folder (next section). |
 
 ## Check
@@ -75,9 +99,12 @@ source hpcc/activate.sh
 python -m unittest discover -s tests
 ```
 
-About ten seconds, and it ends with `OK`. Two checks look at this folder as it is:
+Under a minute, and it ends with `OK`. Two checks look at this folder as it is:
 
 - `the page holds the tables of the leaderboard` fails when a table in `RESULTS.md` is not the one `leaderboard_val.csv` gives. Then: `python make_tables.py`.
-- `figures holds the figures of the leaderboard` fails when `figures/` lacks a figure the table gives, or has one it does not give. Then: `python make_figures.py`.
+- `figures holds the figures of the leaderboard` fails when `figures/` lacks a figure the table gives, has one it does not give, or holds one drawn from another table. Then: `python make_figures.py`.
 
-The others read `tests/leaderboard_grapes_v2.csv`, the leaderboard of round `grapes_v2` kept as it was, so they do not change when a new round's table arrives: what each name says, which rounds are shown, and that every figure is drawn, also for a table with a later round and for one with models of other kinds.
+The others read `tests/leaderboard_grapes_v2.csv`, the leaderboard of round `grapes_v2` kept as it was, so they do not change when a new round's table arrives:
+
+- `test_results.py`: what each name says, which rounds are shown, and that every figure is drawn, also for a table with a later round and for one with models of other kinds.
+- `test_publish.py` runs `publish.py` against stand-ins for GitHub and for `gh` in a temporary folder, so nothing leaves the computer: a round is committed, pushed and released once; a page that is not the table's is not published; a teammate's push is taken in first; a clone that lacks the login is told so.

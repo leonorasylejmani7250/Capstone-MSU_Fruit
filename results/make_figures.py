@@ -16,11 +16,15 @@ The packages are in requirements.txt.
 Blue means the same thing in every figure that colours models by training round: the
 palest blue is a model that was never trained on our clips, the middle blue the earlier
 of the two rounds, the darkest blue the later one.
+
+Every figure carries a note of the table and the rounds it was drawn from, which
+publish.py reads to tell the figures of this table from those of an earlier one.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import math
 from pathlib import Path
@@ -31,6 +35,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 import leaderboard as lb
 from leaderboard import Rounds, named, ranked, short
@@ -51,6 +56,7 @@ HEAT = LinearSegmentedColormap.from_list(
 LINE = 0.30  # inches for one model, in the figures with a model on each line
 DPI = 160
 TIP = dict(textcoords="offset points", va="center", fontsize=8.5)  # a number by a mark
+NOTE = "Drawn from"  # the name of the note every figure carries
 
 plt.rcParams.update(
     {
@@ -195,11 +201,28 @@ def bars(ax, values: list[float], colours, fmt: str = "{:.1f}") -> None:
             value(ax, v, y, fmt.format(v), left=v < 0)
 
 
-def save(fig, path: Path) -> None:
-    """Write the figure as a PNG with 256 colours: half the size, the same look."""
+def drawn_from(table: Path, rounds: Rounds) -> str:
+    """The note for the figures of a table: which table, and which rounds are shown."""
+    digest = hashlib.sha256(table.read_bytes()).hexdigest()
+    return f"table sha256:{digest} rounds:{','.join(rounds.shown)}"
+
+
+def note_in(picture: Path) -> str:
+    """The note a figure carries. Empty for a picture that has none."""
+    with Image.open(picture) as opened:
+        return getattr(opened, "text", {}).get(NOTE, "")
+
+
+def save(fig, path: Path, note: str = "") -> None:
+    """Write the figure as a PNG with 256 colours: half the size, the same look. The
+    note goes into the file, as a line of text that image viewers do not show.
+    """
     drawn = io.BytesIO()
     fig.savefig(drawn, dpi=DPI)
-    Image.open(drawn).convert("RGB").quantize(256).save(path, optimize=True)
+    text = PngInfo()
+    text.add_text(NOTE, note)
+    picture = Image.open(drawn).convert("RGB").quantize(256)
+    picture.save(path, optimize=True, pnginfo=text)
     plt.close(fig)
 
 
@@ -547,7 +570,9 @@ FIGURES = {
 }
 
 
-def draw(rows: list[dict], rounds: Rounds, out: Path) -> dict[str, bool]:
+def draw(
+    rows: list[dict], rounds: Rounds, out: Path, note: str = ""
+) -> dict[str, bool]:
     """Draw every figure into a folder: file name → whether there was anything to draw.
     A figure the table has nothing for is not drawn, and an older file of it is removed.
     """
@@ -559,7 +584,7 @@ def draw(rows: list[dict], rounds: Rounds, out: Path) -> dict[str, bool]:
         if fig is None:
             (out / name).unlink(missing_ok=True)
         else:
-            save(fig, out / name)
+            save(fig, out / name, note)
     return made
 
 
@@ -570,7 +595,8 @@ def main():
     if not args.table.is_file():
         p.error(f"Missing {args.table}")
     rows, rounds = lb.load(args.table, args.rounds)
-    for name, drawn in draw(rows, rounds, HERE / "figures").items():
+    made = draw(rows, rounds, HERE / "figures", drawn_from(args.table, rounds))
+    for name, drawn in made.items():
         print(f"figures/{name}" + ("" if drawn else ": nothing in the table to draw"))
 
 

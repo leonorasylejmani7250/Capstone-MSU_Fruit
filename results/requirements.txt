@@ -2,7 +2,8 @@
 #   python -m pip install -r requirements.txt
 # On the HPCC this file is the package list of the environment ~/envs/fruit_results,
 # which hpcc/setup_env.sh builds. To add a package or fix a version (name==1.2.3), edit
-# a line here and install again.
+# a line here and install again. publish.py needs no package of its own: it runs git and
+# gh, GitHub's command line, which hpcc/setup_env.sh puts into the same environment.
 #
 # The figures. It installs NumPy and Pillow, which make_figures.py uses too. The scripts
 # run with Python 3.9 or newer.

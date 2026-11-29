@@ -86,4 +86,6 @@ echo "Done. SAM 3 and SAM 3.1 still need Meta's weights: run the two 'hf' lines 
     "of them printed above,"
 echo "once, with a Hugging Face account that has been approved for facebook/sam3 and" \
     "facebook/sam3.1."
+echo "To publish a round's results from here, log in to GitHub once: hpcc/README.md," \
+    "step 1."
 echo "Next: LABELLING.md"

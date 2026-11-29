@@ -1,7 +1,7 @@
 """Checks of the scripts that make the figures and the tables of RESULTS.md.
 
 Two of them look at this folder as it is: RESULTS.md must hold the tables that
-leaderboard_val.csv gives, and figures/ the figures it gives. The others read
+leaderboard_val.csv gives, and figures/ the figures drawn from it. The others read
 tests/leaderboard_grapes_v2.csv, the leaderboard of round grapes_v2 kept as it was, so
 they do not change when a new round's table arrives: what a name says, which training
 rounds are shown, and that every figure is drawn, also for a table with a later round
@@ -209,6 +209,10 @@ class Figures(unittest.TestCase):
         drawn = {name for name, there in made.items() if there}
         pictures = {f.name for f in (HERE / "figures").glob("*.png")}
         self.assertEqual(pictures, drawn)
+        note = self.figures.drawn_from(TABLE, rounds)
+        for name in sorted(pictures):
+            with self.subTest(figure=name):
+                self.assertEqual(self.figures.note_in(HERE / "figures" / name), note)
 
     def test_every_figure_is_drawn(self):
         made, rounds, ranked, unknown, sizes = self.draw(self.lines)
