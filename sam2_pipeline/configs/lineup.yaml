@@ -54,7 +54,7 @@ models:
   # ---- more you can switch on --------------------------------------------------------------------------
   # - name: yolo26 fine-tuned on our clips → SAM 2.1 fine-tuned on our clips     # the full pipeline, once both exist
   #   type: detect_then_sam2
-  #   checkpoint: sam2_pipeline/model/sam2.1_base_plus_grapes_v1.pt
+  #   checkpoint: models/sam2.1_base_plus_grapes_v1.pt
   #   detector: {type: ultralytics, weights: runs/yolo26_grapes_v1/weights/best.pt, conf: 0.25, imgsz: 1280}
 
   # - name: SAM 2.1 large · pretrained · box
