@@ -14,7 +14,7 @@
 | **Test (27 held-out photos)** | **box mAP@0.50 0.810**, mAP@0.50:0.95 0.486 · **mask mAP@0.50 0.819**, mAP@0.50:0.95 0.469 |
 | Count test (27 photos, conf 0.25) | MAE 2.11 clusters per photo; 396 predicted vs 407 by hand (the best conf) |
 
-On WGISD photos it is scored at `imgsz` 512, the size it was trained at; on video the size depends on how big the clusters look in the footage, and `video.py` picks it (`--imgsz auto`). These are scores on WGISD photos; the number that matters is the leaderboard on our own clips (`python fruit.py evaluate` in `sam2_pipeline/`). Its per-frame counts on the partner's DJI videos are in `../../data/results/yolo11/CodyKresta_1025/`.
+On WGISD photos it is scored at `imgsz` 512, the size it was trained at; on video the size depends on how big the clusters look in the footage, and `video.py` picks it (`--imgsz auto`). These are scores on WGISD photos; the number that matters is the leaderboard on our own clips (`python fruit.py evaluate` in `sam2_pipeline/`). Its cluster totals on the partner's videos are in `../../data/results/cluster_counts_by_video.csv` once `hpcc/count_rows.sh` has run ([`../../hpcc/README.md`](../../hpcc/README.md#5-count-the-clusters-in-every-video), step 5).
 
 ## Replacing it
 
@@ -24,6 +24,17 @@ Train and score a run ([`../README.md`](../README.md), step 3). If it is better,
 cd ~/Capstone-MSU_Fruit/yolo11_pipeline
 cp ../data/runs/yolo11/wgisd_s1024/weights/best.pt model/best.pt
 ```
+
+The model is small enough for git. Send it and the table to the team from the same computer; on the HPCC that needs the GitHub login of [`../../hpcc/README.md`](../../hpcc/README.md#1-set-up-once-per-person), step 1:
+
+```bash
+cd ~/Capstone-MSU_Fruit/yolo11_pipeline
+git add model
+git commit -m "YOLO11: the model of run wgisd_s1024"
+git pull --rebase --autostash
+git push
+```
+
 ## Trained on WGISD
 
 | File | Started from | Trained on | Mask mAP50 (val → test) | Download |
