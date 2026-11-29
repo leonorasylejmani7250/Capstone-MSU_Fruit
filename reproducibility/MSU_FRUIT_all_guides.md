@@ -1,5 +1,5 @@
 # MSU FRUIT: HPCC instructions, labelling guide and pipeline guide
-The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `4da03ad`) as one file, in this order:
+The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `7eb2cc6`) as one file, in this order:
 
 1. [HPCC instructions](#hpcc-instructions): the whole workflow on the MSU HPCC, from logging in to the cluster counts
 2. [Labelling guide](#labelling-guide)
@@ -42,7 +42,7 @@ The first line copies this repository into your HPCC home folder; `--filter=blob
 It does three things, in this order:
 
 1. **Shared data.** `data/videos`, `data/dataset` and `data/wgisd` become links to the folders of the same names in `/mnt/research/MSU-Fruit`, so the team has one copy of the video, one set of clips and labels and one copy of the public WGISD dataset. Videos or clips already in the clone move there first. Everything else in `data/` stays in the clone: each person's own runs and results. You have to be a member of the `MSU-Fruit` research space: if you are not, the script stops here and nothing has been changed.
-2. **One environment for each model**, and one for the results page. An environment is a folder with its own Python and packages, apart from the HPCC's software and from the other environments, so a package that one model needs cannot break another model. SAM 2.1 comes first, `~/envs/fruit_sam2`: with it come Meta's SAM 2 code and the pretrained weights, in `~/.fruit_sam2`, and a Jupyter kernel, so that a notebook can run in this environment. Then `~/envs/fruit_results`, `~/envs/fruit_sam3_1`, `~/envs/fruit_sam3`, `~/envs/fruit_yolo11` and `~/envs/fruit_yolo26`. An environment that cannot be built does not stop the others: the script names it at the end.
+2. **One environment for each model**, and one for the results page, which also holds `gh`, GitHub's command line. An environment is a folder with its own Python and packages, apart from the HPCC's software and from the other environments, so a package that one model needs cannot break another model. SAM 2.1 comes first, `~/envs/fruit_sam2`: with it come Meta's SAM 2 code and the pretrained weights, in `~/.fruit_sam2`, and a Jupyter kernel, so that a notebook can run in this environment. Then `~/envs/fruit_results`, `~/envs/fruit_sam3_1`, `~/envs/fruit_sam3`, `~/envs/fruit_yolo11` and `~/envs/fruit_yolo26`. An environment that cannot be built does not stop the others: the script names it at the end.
 3. **The public WGISD dataset.** The first time anyone on the team runs this, the photos are downloaded into the shared folder (420 MB); after that the step only checks them. It also copies the YOLO training photos into your clone (110 MB).
 
 All of it takes about 40 GB of the 100 GB in your home folder. The script needs no administrator rights, changes no login file such as `~/.bashrc`, submits no jobs and asks no questions. [What `setup.sh` does](#what-setupsh-does) lists every folder it makes, where each download comes from and how to remove it all. [The environments](#the-environments) says what each environment file does and how to change it.
@@ -63,6 +63,27 @@ source hpcc/activate.sh
 hf download facebook/sam3 sam3.pt --local-dir model
 hf download facebook/sam3.1 sam3.1_multiplex.pt --local-dir ../sam3_1_pipeline/model
 ```
+
+**GitHub, to publish from the HPCC.** A round's results page, its leaderboard and its models go to GitHub from the HPCC itself, so that publishing a round needs no second computer ([`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md), "After a new leaderboard"). For that the HPCC has to act on GitHub in your name, and you have to be a collaborator of the repository. Log in, once:
+
+```bash
+cd ~/Capstone-MSU_Fruit/results
+source hpcc/activate.sh
+GH_BROWSER=echo gh auth login --hostname github.com --git-protocol https --web
+```
+
+Answer *Authenticate Git with your GitHub credentials?* with Enter. It then shows a one-time code and waits for another Enter, which prints a web address: the HPCC has no browser to open, and `GH_BROWSER=echo` makes it print the address instead. Open the address in a browser on any device, sign in to GitHub and type the code. The terminal then says `Logged in as` and your GitHub name. The login is kept in `~/.config/gh` in your HPCC home folder until `gh auth logout`.
+
+Then give git your name for the commits you make on the HPCC, once. The two lines take your name and your GitHub address for commits from your GitHub account:
+
+```bash
+cd ~/Capstone-MSU_Fruit/results
+source hpcc/activate.sh
+git config --global user.name "$(gh api user --jq '.name // .login')"
+git config --global user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+```
+
+`python publish.py --check`, in the same folder, changes nothing and says whether the HPCC can publish for you.
 
 Later, to get the team's latest code:
 
@@ -105,9 +126,9 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v2 5000 150 30
 ```
 
-**Ship a winner.** Copy it into its pipeline's `model/` folder (a YOLO model over `model/best.pt`) and fill in that folder's README. Step 5 counts with the models in the `model/` folders.
+**Write the round up.** [`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard, and a third publishes the page and the leaderboard from the HPCC.
 
-**Write the round up.** [`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard.
+**Ship a winner.** Copy it into its pipeline's `model/` folder (a YOLO model over `model/best.pt`) and fill in that folder's README, which also says how the model reaches the team: a YOLO model through git, a SAM model on the round's release. Step 5 counts with the models in the `model/` folders.
 
 ### 5. Count the clusters in every video
 
@@ -178,7 +199,7 @@ Each pipeline's README has its own steps as blocks to paste: [SAM 2.1](#sam-21-p
 |---|---|---|
 | 1 | `hpcc/share_data.sh` | Makes `data/videos`, `data/dataset` and `data/wgisd` links to the team's shared folders. |
 | 2 | `sam2_pipeline/hpcc/setup_env.sh` | Builds `~/envs/fruit_sam2`, fetches Meta's SAM 2 code and the pretrained weights, registers the Jupyter kernel, tests the GPU. |
-| 3 | `results/hpcc/setup_env.sh` | Builds `~/envs/fruit_results`: matplotlib, for the figures and tables of the results page. |
+| 3 | `results/hpcc/setup_env.sh` | Builds `~/envs/fruit_results`: matplotlib, for the figures and tables of the results page, and `gh`, which publishes them. |
 | 4 | `sam3_1_pipeline/hpcc/setup_env.sh` | Builds `~/envs/fruit_sam3_1` and checks that Meta's `sam3` package loads. |
 | 5 | `sam3_pipeline/hpcc/setup_env.sh` | The same for `~/envs/fruit_sam3`. |
 | 6 | `yolo11_pipeline/hpcc/setup_env.sh` | Builds `~/envs/fruit_yolo11` and fetches Ultralytics' base weights into the pipeline's folder. |
@@ -196,7 +217,7 @@ Each pipeline's README has its own steps as blocks to paste: [SAM 2.1](#sam-21-p
 | Where | What | Size |
 |---|---|---|
 | `~/envs/fruit_sam2`, `~/envs/fruit_sam3`, `~/envs/fruit_sam3_1`, `~/envs/fruit_yolo26`, `~/envs/fruit_yolo11` | The five models' environments: Python 3.12, PyTorch and each pipeline's packages. | 6 to 8 GB each, about 35 GB together |
-| `~/envs/fruit_results` | The environment of the results page: Python 3.12 and matplotlib. | under 1 GB |
+| `~/envs/fruit_results` | The environment of the results page: Python 3.12, matplotlib and `gh`. | under 1 GB |
 | `~/.fruit_sam2/` | Meta's SAM 2 code and the pretrained SAM 2.1, YOLOE and YOLO26 weights. | about 1 GB |
 | `~/.local/share/jupyter/kernels/fruit_sam2/` | The Jupyter kernel "Python (fruit_sam2)". | a few small files |
 | `~/.cache/pip` | pip's copy of what it downloaded. Safe to delete. | about 3 GB |
@@ -213,6 +234,7 @@ conda, pip, Ultralytics and matplotlib also keep a few small settings and cache 
 | Python 3.12 and pip | conda-forge, through the HPCC's own conda (the Miniforge3 module) |
 | PyTorch, the CUDA 12.6 build | `download.pytorch.org` |
 | The other Python packages | PyPI. Each pipeline's `requirements.txt` lists them and says what they are for. |
+| `gh`, GitHub's command line | conda-forge, like Python |
 | Meta's SAM 2 code, Meta's `sam3` package, Ultralytics' CLIP | GitHub: `facebookresearch/sam2`, `facebookresearch/sam3`, `ultralytics/CLIP` |
 | The pretrained SAM 2.1 weights | Meta's file server, `dl.fbaipublicfiles.com`. If it cannot be reached: the copy in Ultralytics' releases on GitHub. |
 | The YOLOE, YOLO26 and YOLO11 weights | Ultralytics' releases on GitHub |
@@ -224,7 +246,7 @@ conda, pip, Ultralytics and matplotlib also keep a few small settings and cache 
 - It needs no administrator rights and asks no questions.
 - It changes no login file such as `~/.bashrc`. The modules and the environment a script loads are gone again when that script ends.
 - It submits no batch jobs and trains nothing.
-- It does not log in to Hugging Face and does not download Meta's SAM 3 weights. Those are the two blocks that follow it in step 1.
+- It does not log in to Hugging Face or to GitHub and does not download Meta's SAM 3 weights. Those are the blocks that follow it in step 1.
 - In a fresh clone it moves and deletes nothing. Only when `data/videos`, `data/dataset` or `data/wgisd` already hold files does step 1 copy them to the shared folder and put the link in the folder's place. A file that the shared folder already has under the same name stays as it is there.
 
 **Running it again** is safe: an environment that exists is kept and its packages are checked against the list, a file that is there is not downloaded again, a link that is right is left alone.
@@ -242,7 +264,7 @@ Each model runs in a conda environment of its own: a folder under `~/envs/` with
 | `~/envs/fruit_sam3_1` | SAM 3.1 | `sam3_1_pipeline/hpcc/setup_env.sh` | `sam3_1_pipeline/requirements.txt` |
 | `~/envs/fruit_yolo26` | YOLO26: training on WGISD, scoring, counting in video | `yolo26_pipeline/hpcc/setup_env.sh` | `yolo26_pipeline/requirements.txt` |
 | `~/envs/fruit_yolo11` | YOLO11: the same | `yolo11_pipeline/hpcc/setup_env.sh` | `yolo11_pipeline/requirements.txt` |
-| `~/envs/fruit_results` | The figures and tables of the results page | `results/hpcc/setup_env.sh` | `results/requirements.txt` |
+| `~/envs/fruit_results` | The figures and tables of the results page, and publishing it | `results/hpcc/setup_env.sh` | `results/requirements.txt`, and `gh` |
 
 - **The SAM 2.1 environment holds Ultralytics too.** Its pipeline is a YOLO detector in front of SAM 2.1, and its code is what reads our labels: `fruit.py train-detector` fine-tunes the YOLO models on our clips and `fruit.py evaluate` scores them, both in this environment.
 - **Until its own environment has been built**, a YOLO pipeline or `results/` runs in the SAM 2.1 environment and prints a line that says so. `bash hpcc/setup.sh` builds what is missing.
@@ -302,6 +324,9 @@ A new model gets a folder of its own and an environment of its own. Nothing chan
 | `No environment at … yet: the SAM 2.1 environment stands in` | Nothing is wrong: the run goes on in the SAM 2.1 environment. To give the folder its own, on a development node: `bash hpcc/setup.sh`. |
 | `WGISD is not complete yet` at the end of the setup, or `No training photos in …` | On a development node, in `sam2_pipeline/` after `source hpcc/activate.sh`: `python ../data/get_wgisd.py`. It goes on where it stopped. |
 | `401` or `GatedRepoError` from `hf download` | Access to that model is not approved yet, or `hf auth login` was not done (step 1). |
+| `gh: command not found`, or `gh is not in this environment` | `gh` is in the results environment, which has not been built yet or was built before `gh` was part of it. On a development node, in `results/`: `bash hpcc/setup_env.sh`. |
+| `Not ready to publish from this clone` | Each line under it names what is missing. The GitHub login and your name for commits are the two blocks of step 1. |
+| `could not read Username for 'https://github.com'` from `git push` | git does not use your GitHub login. In `results/`, after `source hpcc/activate.sh`: `gh auth setup-git`. |
 
 ---
 
