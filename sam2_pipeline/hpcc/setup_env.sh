@@ -68,7 +68,7 @@ fi
 cd "$FRUIT_BASE/weights"
 python "$CODE_DIR/fruit.py" --project "$PROJECT_DIR" download --sizes tiny "$SAM2_SIZE"
 
-# 5. The Jupyter kernel, so that the notebook runs in OnDemand with this environment.
+# 5. The Jupyter kernel, so that the notebooks run in OnDemand with this environment.
 python -m ipykernel install --user --name fruit_sam2 \
     --display-name "Python (fruit_sam2)"
 

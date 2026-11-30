@@ -1,8 +1,9 @@
 #!/usr/bin/env python
-"""Command line for the MSU FRUIT SAM 2.1 pipeline.
+"""Command line of the MSU FRUIT SAM 2.1 pipeline.
 
-The HPCC job scripts call this file. It also works on any computer that has the
-environment from hpcc/setup_env.sh, and it runs the same code as the Colab notebook.
+Each command calls the pipeline's code in fruit_sam2.py, the same code the notebooks
+call. The HPCC job scripts run this file, and it works on any computer that has the
+environment (hpcc/setup_env.sh on the HPCC, INSTALL.md on a laptop).
 
 Commands:
 

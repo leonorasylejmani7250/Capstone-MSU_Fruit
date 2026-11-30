@@ -10,6 +10,26 @@ videos ──▶ clips ──▶ labels ──▶ fine-tune ──▶ leaderboar
 
 On the MSU HPCC: the steps below. In Google Colab or on a laptop: [INSTALL.md](INSTALL.md), with a 10-minute demo.
 
+## In this folder
+
+| File | What it is |
+|---|---|
+| `fruit.py` | The command line. Every step below is one of its commands: `status`, `clips`, `train`, `train-detector`, `evaluate`, `video`, `counts`, `check`, … (`python fruit.py --help`). |
+| `fruit_sam2.py` | The code, in one file: clips and labels, SAM 2.1, the labelling screen, scoring, the leaderboard, training, counting. `fruit.py` and the notebooks call it. |
+| `label.ipynb` | The labelling screen ([`../LABELLING.md`](../LABELLING.md)). |
+| `demo.ipynb` | 10-minute demo on public grapes: score pretrained SAM 2.1, fine-tune it, score again ([INSTALL.md](INSTALL.md)). |
+| `count_test.ipynb` | Our YOLO26 → SAM 2.1 counts against hand counts on 27 WGISD photos. |
+| `notebooks/MSU_FRUIT_SAM2_pipeline.ipynb` | Every step in one notebook, for Google Colab. |
+| `configs/lineup.yaml` | The models the leaderboard scores. Add any model here. |
+| `examples/my_model.py` | Template for scoring a model of your own. |
+| `model/` | The fine-tuned SAM 2.1 the team ships ([model/README.md](model/README.md)). |
+| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a job, `setup_env.sh` builds the environment, `config.sh` holds the paths ([`../hpcc/README.md`](../hpcc/README.md#the-environments)). |
+| `tests/` | `test_install.py`, a one-minute install check, and `test_labelling.py`, what the labelling tools may change (`python -m unittest discover -s tests`, seconds, no GPU). |
+| `INSTALL.md`, `environment.yml` | Install guide and conda environment for a laptop. |
+| `requirements.txt` | The Python packages of the HPCC environment, with what each one is for. |
+
+**The project folder** is [`../data/`](../data/README.md): `videos/`, `dataset/` (clips and labels), `predictions/`, `models/`, `results/`, `runs/`. Every `fruit.py` command uses it unless you pass `--project`. In Colab it is on Google Drive; the demo keeps to `data/demo/`.
+
 ## On the MSU HPCC
 
 Set up once: [`../hpcc/README.md`](../hpcc/README.md), step 1. Every block below can be pasted as it is into a terminal on a development node: log in, then `ssh dev-amd24-h200`.
@@ -143,6 +163,8 @@ To add a model, add an entry under `models:` in `configs/lineup.yaml`. Paths are
   - {name: my model, type: python, class: ../examples/my_model.py:MyModel}
 ```
 
+A `folder` entry is how a model that runs in another program is scored: one PNG per frame in `<path>/<clip>/`, named like the frames (`00000.png` for `00000.jpg`), with pixel value = cluster number (the same number for one cluster from frame to frame) and 0 = background. SAM 3 and SAM 3.1 write such folders.
+
 ### Labels made elsewhere
 
 Roboflow, CVAT, Label Studio or YOLO exports, with the path of your export in place of `export/…`:
@@ -156,27 +178,6 @@ python fruit.py approve --all-drafts
 ```
 
 COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and stay drafts until checked in the labelling screen or approved with the third line. The split is by source video, read off the file names.
-
-### Files
-
-| File | What it is |
-|---|---|
-| `fruit.py` | The pipeline as a command line: `status`, `clips`, `train`, `train-detector`, `evaluate`, `video`, `counts`, `check`, `boxes`, … (`python fruit.py --help`). |
-| `fruit_sam2.py` | The pipeline's code, in one file: clips and labels, SAM 2.1, the labelling screen, scoring, the leaderboard, training, counting. `fruit.py` and the notebooks call it. |
-| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a job, `setup_env.sh` builds the environment, `config.sh` holds the paths. What each one does and how to change the environment: [`../hpcc/README.md`](../hpcc/README.md#the-environments). |
-| `requirements.txt` | The environment's Python packages, with what each one is for. |
-| `label.ipynb` | The labelling screen alone, on the clips in `data/dataset/`: four cells ([`../LABELLING.md`](../LABELLING.md)). |
-| `notebooks/MSU_FRUIT_SAM2_pipeline.ipynb` | The whole pipeline step by step in one notebook, with a demo on public grapes. For Colab. |
-| `configs/lineup.yaml` | The models the leaderboard scores. Add any model here. |
-| `model/` | The fine-tuned SAM 2.1 the team ships ([model/README.md](model/README.md)). |
-| `INSTALL.md`, `environment.yml` | Install guide and conda environment for a laptop. |
-| `demo.ipynb` | 10-minute demo on public grapes: score pretrained SAM 2.1, fine-tune it, score again. |
-| `count_test.ipynb` | Our YOLO26 → SAM 2.1 counts against hand counts on 27 WGISD photos. |
-| `tests/test_install.py` | One-minute install check. |
-| `tests/test_labelling.py` | What the labelling tools may change, on clips made for the test: `python -m unittest discover -s tests`, seconds, no GPU. |
-| `examples/my_model.py` | Template for scoring your own model. |
-
-**The project folder** is [`../data/`](../data/README.md) (every `fruit.py` command uses it unless you pass `--project`): `videos/`, `dataset/` (clips and labels), `predictions/`, `models/`, `results/`, `runs/`. In Colab it is on Google Drive; the demo keeps to `data/demo/`.
 
 ### Words used here
 

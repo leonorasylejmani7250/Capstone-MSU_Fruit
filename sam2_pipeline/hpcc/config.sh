@@ -4,7 +4,7 @@
 # hpcc/run_all.sh and hpcc/count_rows.sh. The scripts of the YOLO pipelines and of
 # results/ read it while their own environment has not been built. After changing
 # FRUIT_BASE or ENV_DIR, run `bash hpcc/setup_env.sh` again so that they exist in the
-# new place. The notebook does not read this file.
+# new place. The notebooks do not read this file.
 
 # The project folder: videos/, dataset/, predictions/, models/, results/, runs/.
 # Default: the data/ folder of this clone, which every pipeline uses. Do not move it to

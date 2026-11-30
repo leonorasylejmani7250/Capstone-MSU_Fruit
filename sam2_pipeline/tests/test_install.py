@@ -10,8 +10,8 @@ on a small synthetic clip: a bright blob drifting across three frames, given as 
 It passes if SAM 2.1 outlines and follows the blob, and if the scoring code gives a
 perfect score to a perfect prediction. Prints INSTALL OK.
 
-It is a plain script, not a unittest module, so `python -m unittest discover -s tests`
-(the YOLO26 pipeline's test command) imports it without running it.
+It is a plain script, not a unittest module, so `python -m unittest discover -s tests`,
+which runs test_labelling.py, imports it without running it.
 """
 
 import sys

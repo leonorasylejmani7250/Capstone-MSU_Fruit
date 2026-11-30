@@ -1,17 +1,20 @@
-# The models to score: `python fruit.py evaluate` (this file is the default lineup)
+# The models `python fruit.py evaluate` scores: this file is its default lineup.
 #
-# Every model below runs on the same labelled val clips and is graded by the same rules. Two leaderboards:
-#   prompted  (type sam2): shown each grape cluster once (a box or a click), must follow it through the clip
-#   automatic (everything else): gets only pixels, must find every cluster itself
+# Every model runs on the same labelled val clips and is graded by the same rules, on
+# one of two leaderboards:
+#   prompted  (type sam2)        shown each grape cluster once (a box or a click), must
+#                                follow it through the clip
+#   automatic (everything else)  gets only pixels, must find every cluster itself
 #
-# Models found in the project are added automatically and do not need to be listed here: SAM 2.1 weights in
-# sam2_pipeline/model/ (shipped) and in the project's models/ (box and click rows), the YOLO-seg detectors that
-# `train-detector` wrote to the project's runs/, and the SAM 3 / SAM 3.1 masks that sam3_pipeline and
-# sam3_1_pipeline wrote to the project's predictions/ (each folder has a recipe.json). Paths are relative to the
-# project folder (data/); a path that is not there is tried relative to the repository, which is how
-# `yolo26_pipeline/model/best.pt` works.
-# An entry whose files are not on this computer is skipped with a note. To leave a model out, comment it
-# out or add `skip: true`.
+# Models found in the project are added by themselves and need no entry here: SAM 2.1
+# weights in sam2_pipeline/model/ and in the project's models/ (a box row and a click
+# row each), the detectors that `train-detector` wrote to the project's runs/, and the
+# SAM 3 and SAM 3.1 masks in the project's predictions/ (a folder with a recipe.json).
+#
+# Paths are relative to the project folder (data/), then to the repository, which is
+# how `yolo26_pipeline/model/best.pt` works. An entry whose files are not on this
+# computer is skipped with a note. To leave a model out, comment it out or add
+# `skip: true`.
 
 models:
   - name: SAM 2.1 base_plus · pretrained · box
