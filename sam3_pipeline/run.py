@@ -19,6 +19,8 @@ A video goes through the model in stretches of CHUNK_SECONDS that share one fram
 cluster keeps its id from one stretch to the next when its masks on the shared frame
 overlap. The total is the number of ids seen in at least MIN_FRAMES frames; a whole
 video adds it to ../data/results/cluster_counts.csv, the file every pipeline writes to.
+SAM 3.1 follows at most --max-objects objects at once: a video on which it reached
+that limit says so and adds no total.
 
 Weights: the newest .pt in model/ (a fine-tuned model from finetune.py, or the release
 downloaded there), else Meta's release. --checkpoint release forces Meta's weights;
@@ -55,6 +57,9 @@ CHUNK_SECONDS = 10  # a video goes through the model in stretches of this length
 MIN_FRAMES = 2  # an id counts as a cluster once it has been seen in this many frames
 MAX_SIDE = 1280  # frames are shrunk to this first (the model works at 1008 px)
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".mts", ".webm"}
+# --max-objects when it is not given: how many objects SAM 3.1 follows at once. A
+# labelled clip is 16 frames; in a stretch of video a piece of the row goes by.
+MAX_OBJECTS = {"clips": 64, "video": 256}
 # --boxes, as fruit.py's detector → SAM 2.1: a box this close to a cluster already
 # followed is that cluster, and a clip gets at most this many objects
 MATCH_IOU = 0.4
@@ -87,10 +92,12 @@ def weights_label(checkpoint: Path | None) -> tuple[str, str]:
     return f"{P.NAME}_text", f"{P.MODEL_NAME} · text '{{text}}' · zero-shot"
 
 
-def build_predictor(max_num_objects: int, checkpoint: Path | None):
+def build_predictor(
+    max_num_objects: int, checkpoint: Path | None, for_video: bool = False
+):
     """Meta's video predictor.
 
-    SAM 3.1 adds Object Multiplex (many objects per clip); SAM 3 is the original. Two
+    SAM 3.1 adds Object Multiplex (many objects per clip); SAM 3 is the original. Three
     things are set for SAM 3.1, so that it runs with the packages of requirements.txt
     and with Meta's code as it is:
 
@@ -99,6 +106,14 @@ def build_predictor(max_num_objects: int, checkpoint: Path | None):
     - A session starts without the arguments the SAM 3.1 model does not take. Meta's
       predictor passes offload_state_to_cpu to every
       model, and only the SAM 3 model accepts it.
+    - for_video: the objects that come into view on a later frame are followed as a
+      group of their own, as SAM 3 follows them (is_multiplex_dynamic = False). Meta's
+      setting for SAM 3.1 gives them the free places of an earlier group, which was
+      not started from them. Once the tracker has dropped every object that group
+      began with, the group has no frame left to start from, and Meta's tracker stops
+      the video: "No points are provided; please add points first". A fine-tuned
+      model finds so many clusters that this happens within seconds of a row. The
+      16-frame clips of the leaderboard keep Meta's setting.
     """
     import sam3.model_builder as mb
 
@@ -113,6 +128,8 @@ def build_predictor(max_num_objects: int, checkpoint: Path | None):
     predictor.model.init_state = lambda **kwargs: init_state(
         **{k: v for k, v in kwargs.items() if k in known}
     )
+    if for_video:
+        predictor.model.tracker.is_multiplex_dynamic = False
     return predictor
 
 
@@ -123,14 +140,17 @@ def track_text(
     hw: tuple[int, int],
     n_frames: int,
     prob_thresh: float,
-) -> np.ndarray:
+) -> tuple[np.ndarray, int]:
     """One text prompt on the first frame, propagated through the clip.
 
-    Returns [T, H, W] uint16 masks, pixel value = object number (0 = background), the
-    format of data/dataset/Annotations and data/predictions.
+    Returns the masks and a number of frames. The masks: [T, H, W] uint16, pixel value
+    = object number (0 = background), the format of data/dataset/Annotations and
+    data/predictions. The number: on how many frames the model left new objects out
+    because it was following as many as it can (--max-objects; Meta's frame_stats).
     """
     H, W = hw
     out = np.zeros((n_frames, H, W), np.uint16)
+    full = 0
     sid = predictor.handle_request(
         dict(type="start_session", resource_path=str(resource))
     )["session_id"]
@@ -153,6 +173,7 @@ def track_text(
             )
         ):
             o = resp["outputs"]
+            full += bool((o.get("frame_stats") or {}).get("num_obj_dropped"))
             for k, m in zip(
                 np.asarray(o["out_obj_ids"]).tolist(), np.asarray(o["out_binary_masks"])
             ):
@@ -167,7 +188,15 @@ def track_text(
                 out[resp["frame_index"]][m] = min(int(k) + 1, 65535)
     finally:
         predictor.handle_request(dict(type="close_session", session_id=sid))
-    return out
+    return out, full
+
+
+def at_the_limit(frames: int, limit: int) -> str:
+    """What to say when the model left new objects out on `frames` frames."""
+    return (
+        f"On {frames} frame(s) the model was following {limit} objects, as many as "
+        "--max-objects lets it, and left new ones out."
+    )
 
 
 def build_tracker(checkpoint: Path | None):
@@ -396,7 +425,7 @@ def cmd_clips(args, data: Path, checkpoint: Path | None):
         frames = sorted((data / "dataset" / "JPEGImages" / clip).glob("*.jpg"))
         h, w = cv2.imread(str(frames[0])).shape[:2]
         try:
-            masks = track_text(
+            masks, full = track_text(
                 predictor, frames[0].parent, args.text, (h, w), len(frames), args.prob
             )
         except (
@@ -406,7 +435,7 @@ def cmd_clips(args, data: Path, checkpoint: Path | None):
                 f"  frame folder refused ({type(e).__name__}); retrying with a "
                 "temporary video"
             )
-            masks = track_text(
+            masks, full = track_text(
                 predictor,
                 frames_as_video(frames),
                 args.text,
@@ -421,6 +450,11 @@ def cmd_clips(args, data: Path, checkpoint: Path | None):
             f"{clip}: {len(frames)} frames, {len(np.unique(masks)) - 1} objects → "
             f"{out_root / clip}"
         )
+        if full:
+            print(
+                f"  {at_the_limit(full, args.max_objects)} A higher limit: "
+                f"--max-objects {2 * args.max_objects}"
+            )
     (out_root / "recipe.json").write_text(
         json.dumps(
             {  # fruit.py evaluate reads this to name the row
@@ -553,7 +587,7 @@ def count_video(video: Path, args, data: Path, predictor, model: str) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{video.stem}_{P.NAME}"
     tmp = Path(tempfile.mkdtemp(prefix=f"{P.NAME}_video_")) / "stretch.mp4"
-    overlay, seen, shared, last, next_id, done = None, {}, None, None, 1, 0
+    overlay, seen, shared, last, next_id, done, full = None, {}, None, None, 1, 0, 0
     with (out_dir / f"{stem}.csv").open("w", newline="", encoding="utf-8") as f:
         log = csv.writer(f)
         log.writerow(["frame", "visible_now", "clusters_so_far"])
@@ -570,11 +604,11 @@ def count_video(video: Path, args, data: Path, predictor, model: str) -> None:
             for frame in frames:
                 vw.write(frame)
             vw.release()
-            masks, next_id = stitch(
-                shared,
-                track_text(predictor, tmp, args.text, (h, w), len(frames), args.prob),
-                next_id,
+            found, at_limit = track_text(
+                predictor, tmp, args.text, (h, w), len(frames), args.prob
             )
+            full += at_limit
+            masks, next_id = stitch(shared, found, next_id)
             if overlay is None:
                 overlay = cv2.VideoWriter(
                     str(out_dir / f"{stem}.mp4"),
@@ -620,7 +654,13 @@ def count_video(video: Path, args, data: Path, predictor, model: str) -> None:
     total = sum(1 for n in seen.values() if n >= MIN_FRAMES)
     print(f"overlay video: {out_dir / stem}.mp4\ncounts: {out_dir / stem}.csv")
     print(f"Clusters counted: {total} (ids seen in at least {MIN_FRAMES} frames)")
-    if whole:
+    if full:  # a count known to be too low stays out of the table
+        print(
+            f"{at_the_limit(full, args.max_objects)} This count is too low"
+            + (", so it is not written to the count table" if whole else "")
+            + f". Count again with a higher limit: --max-objects {2 * args.max_objects}"
+        )
+    elif whole:
         print(
             "Total written to "
             f"{record_count(video, data, model, total, done / args.fps)}"
@@ -650,7 +690,7 @@ def cmd_video(args, data: Path, checkpoint: Path | None):
     if args.video.is_dir() and table.exists() and not args.overwrite:
         with table.open(newline="", encoding="utf-8") as f:
             done = {row["video"] for row in csv.DictReader(f) if row["model"] == model}
-    predictor = build_predictor(args.max_objects, checkpoint)
+    predictor = build_predictor(args.max_objects, checkpoint, for_video=True)
     for i, video in enumerate(videos, 1):
         if video_key(video, data) in done:
             print(
@@ -694,8 +734,10 @@ def general_options(parser: argparse.ArgumentParser, defaults: bool) -> None:
     parser.add_argument(
         "--max-objects",
         type=int,
-        default=d(64),
-        help="object capacity per clip; 16 is too few for a vine row",
+        default=d(None),
+        help="how many objects SAM 3.1 follows at once (default: "
+        f"{MAX_OBJECTS['clips']} on the clips, {MAX_OBJECTS['video']} on a video); "
+        "SAM 3 has no limit",
     )
     parser.add_argument(
         "--prob", type=float, default=d(0.5), help="output probability threshold"
@@ -762,6 +804,8 @@ def main():
         help="with a folder: count again the videos that have a total",
     )
     args = p.parse_args()
+    if args.max_objects is None:
+        args.max_objects = MAX_OBJECTS[args.cmd]
     data = args.data.expanduser().resolve() if args.data else P.DATA
     checkpoint = pick_checkpoint(args.checkpoint)
     print(
