@@ -1,5 +1,5 @@
 # MSU FRUIT: HPCC instructions, labelling guide and pipeline guide
-The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `826e102`) as one file, in this order:
+The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `960707a`) as one file, in this order:
 
 1. [HPCC instructions](#hpcc-instructions): the whole workflow on the MSU HPCC, from logging in to the cluster counts
 2. [Labelling guide](#labelling-guide)
@@ -296,7 +296,7 @@ Every folder with an environment has the same files, named here as they are insi
 |---|---|---|
 | A package: add one, or fix its version | The pipeline's `requirements.txt` | Run `setup_env.sh` again. A package taken off the list stays installed until it is uninstalled or the environment is built from scratch. |
 | The version of Meta's `sam3` code | The `sam3[train]` line of `requirements.txt`: end it with `@` and a commit of Meta's repository. Leave it as it is to get Meta's newest code. | After `source hpcc/activate.sh`: `python -m pip uninstall -y sam3`. Then run `setup_env.sh` again. Without the uninstall, pip keeps the copy that is installed. |
-| The version of Meta's SAM 2 code | `SAM2_COMMIT` in `sam2_pipeline/hpcc/setup_env.sh` and in `sam2_pipeline/source/cells/030_setup.py` | In `sam2_pipeline/`, after `source hpcc/activate.sh`: `python source/build.py`, and commit the files it regenerates. Delete `~/.fruit_sam2/sam2_repo`, then run `setup_env.sh` again. |
+| The version of Meta's SAM 2 code | `SAM2_COMMIT` in `sam2_pipeline/hpcc/setup_env.sh` and in `sam2_pipeline/fruit_sam2.py` | Delete `~/.fruit_sam2/sam2_repo`, then run `setup_env.sh` again. |
 | The PyTorch or CUDA build | The `--index-url` line of `setup_env.sh`. `cu126` is the CUDA 12.6 build. | After `source hpcc/activate.sh`: `python -m pip uninstall -y torch torchvision`. Then run `setup_env.sh` again. |
 | The Python version | `python=3.12` in `setup_env.sh` | Delete the environment's folder, then run `setup_env.sh` again. |
 | Where the SAM 2.1 environment is kept | `ENV_DIR` in `sam2_pipeline/hpcc/config.sh` | Run `setup_env.sh` again, delete the old folder, and give the new path in the Jupyter form ([`LABELLING.md`](#labelling-guide), step 1). |
@@ -357,14 +357,14 @@ A cluster is what the vine carries when the video was shot: early in the season 
 
 ### Open the labelling screen
 
-On the MSU HPCC, after `bash hpcc/setup.sh` ([hpcc/README.md](#hpcc-instructions)) and with video in `data/videos/`:
+On the MSU HPCC, after `bash hpcc/setup.sh` ([hpcc/README.md](#hpcc-instructions)) and with the video cut into clips ([data/README.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/data/README.md#video-from-sharepoint), "Video from SharePoint", step 3):
 
 1. <https://ondemand.hpcc.msu.edu> ▸ *Interactive Apps* ▸ *Jupyter*. In the form: 3 hours (a session of under four hours starts much sooner), 4 cores, 16 GB of memory, Jupyter Lab ticked; Jupyter location *Conda Environment using Miniforge3 module*, with the environment `~/envs/fruit_sam2`; *Use GPUs* ticked, *Number of GPUs* 1, *GPU type* `h200`, `a100` or `l40s`. *Launch*, then *Connect* when the session is running. When its hours are up, start another: the labelling screen saves every change at once.
-2. Open `Capstone-MSU_Fruit/sam2_pipeline/notebooks/MSU_FRUIT_SAM2_pipeline.ipynb`.
-3. In cell **A · Settings** untick `DEMO` and set `PROJECT_DIR` to `~/Capstone-MSU_Fruit/data`.
-4. Click the cell **Step 3b · Label**, choose *Run ▸ Run All Above Selected Cell*, then run the cell itself. The cells above it cut the videos into clips (16 frames each) the first time.
+2. Open `Capstone-MSU_Fruit/sam2_pipeline/label.ipynb` and choose *Run ▸ Run All Cells*. Under *2. What is left* it shows how many clips are still to do, drafted and done. The labelling screen opens under *4. Label*, on the first clip that is not done.
 
-On a laptop or in Colab the same notebook works: [sam2_pipeline/INSTALL.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/sam2_pipeline/INSTALL.md).
+The notebook cuts no clips and moves none between `train` and `val`. A clip that is labelled changes only when you change it on the screen.
+
+On a laptop the same notebook works on the clips in the clone's `data/dataset/` ([sam2_pipeline/INSTALL.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/sam2_pipeline/INSTALL.md)). In Colab, labelling is Step 3 of the pipeline notebook, `sam2_pipeline/notebooks/MSU_FRUIT_SAM2_pipeline.ipynb`.
 
 ### Label a clip
 
@@ -379,7 +379,7 @@ On a laptop or in Colab the same notebook works: [sam2_pipeline/INSTALL.md](http
 | Take back the last change | **Undo**. |
 | Finish the clip | Every cluster right in every frame: press **Clip checked: mark done**. |
 
-Every change is saved at once. Only clips marked done are used.
+Every change is saved at once. Only clips marked done are used. A clip marked done can still be opened and changed: change a `val` clip only to correct it, because after a change to one the next scoring drops every row of the leaderboard and scores all models again.
 
 ### How many
 
@@ -395,9 +395,9 @@ python fruit.py status
 
 ### A head start
 
-When a model already finds the clusters in this footage ([sam2_pipeline/README.md](#sam-21-pipeline), step 6, shows its boxes on them), let it draft the labels. In **Step 3a** tick `DRAFT_LABELS` and run the cell: the model boxes the clusters in every clip that has no labels yet. Then open each clip in Step 3b, add the clusters it missed, fix the wrong ones and mark it done.
+When a model already finds the clusters in this footage ([sam2_pipeline/README.md](#sam-21-pipeline), step 6, shows its boxes on them), let it draft the labels. In the notebook, under *3. Optional: a head start*, change `DRAFT = False` to `DRAFT = True` and run the cell: the model boxes the clusters in every clip that has no labels yet. Drafts and clips marked done stay as they are, and so does a clip that someone begins to label while the model is at work. Then open each drafted clip on the screen, add the clusters it missed, fix the wrong ones and mark it done.
 
-Footage no model has learned, such as early-season video, has no head start at first. Label the val clips and a first batch of train clips by hand and fine-tune (next section). Then set `DRAFT_WEIGHTS` in Step 3a to the fine-tuned detector, `runs/yolo26_grapes_v1/weights/best.pt`, and let it draft the rest.
+Footage no model has learned, such as early-season video, has no head start at first. Label the val clips and a first batch of train clips by hand and fine-tune (next section). Then set `DETECTOR` in the same cell to the fine-tuned detector, `runs/yolo26_grapes_v1/weights/best.pt`, and let it draft the rest.
 
 ### Then
 
@@ -423,6 +423,26 @@ videos ──▶ clips ──▶ labels ──▶ fine-tune ──▶ leaderboar
 ```
 
 On the MSU HPCC: the steps below. In Google Colab or on a laptop: [INSTALL.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/sam2_pipeline/INSTALL.md), with a 10-minute demo.
+
+### In this folder
+
+| File | What it is |
+|---|---|
+| `fruit.py` | The command line. Every step below is one of its commands: `status`, `clips`, `train`, `train-detector`, `evaluate`, `video`, `counts`, `check`, … (`python fruit.py --help`). |
+| `fruit_sam2.py` | The code, in one file: clips and labels, SAM 2.1, the labelling screen, scoring, the leaderboard, training, counting. `fruit.py` and the notebooks call it. |
+| `label.ipynb` | The labelling screen ([`../LABELLING.md`](#labelling-guide)). |
+| `demo.ipynb` | 10-minute demo on public grapes: score pretrained SAM 2.1, fine-tune it, score again ([INSTALL.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/sam2_pipeline/INSTALL.md)). |
+| `count_test.ipynb` | Our YOLO26 → SAM 2.1 counts against hand counts on 27 WGISD photos. |
+| `notebooks/MSU_FRUIT_SAM2_pipeline.ipynb` | Every step in one notebook, for Google Colab. |
+| `configs/lineup.yaml` | The models the leaderboard scores. Add any model here. |
+| `examples/my_model.py` | Template for scoring a model of your own. |
+| `model/` | The fine-tuned SAM 2.1 the team ships ([model/README.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/sam2_pipeline/model/README.md)). |
+| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a job, `setup_env.sh` builds the environment, `config.sh` holds the paths ([`../hpcc/README.md`](#the-environments)). |
+| `tests/` | `test_install.py`, a one-minute install check, and `test_labelling.py`, what the labelling tools may change (`python -m unittest discover -s tests`, seconds, no GPU). |
+| `INSTALL.md`, `environment.yml` | Install guide and conda environment for a laptop. |
+| `requirements.txt` | The Python packages of the HPCC environment, with what each one is for. |
+
+**The project folder** is [`../data/`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/data/README.md): `videos/`, `dataset/` (clips and labels), `predictions/`, `models/`, `results/`, `runs/`. Every `fruit.py` command uses it unless you pass `--project`. In Colab it is on Google Drive; the demo keeps to `data/demo/`.
 
 ### On the MSU HPCC
 
@@ -557,6 +577,8 @@ To add a model, add an entry under `models:` in `configs/lineup.yaml`. Paths are
   - {name: my model, type: python, class: ../examples/my_model.py:MyModel}
 ```
 
+A `folder` entry is how a model that runs in another program is scored: one PNG per frame in `<path>/<clip>/`, named like the frames (`00000.png` for `00000.jpg`), with pixel value = cluster number (the same number for one cluster from frame to frame) and 0 = background. SAM 3 and SAM 3.1 write such folders.
+
 #### Labels made elsewhere
 
 Roboflow, CVAT, Label Studio or YOLO exports, with the path of your export in place of `export/…`:
@@ -570,26 +592,6 @@ python fruit.py approve --all-drafts
 ```
 
 COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and stay drafts until checked in the labelling screen or approved with the third line. The split is by source video, read off the file names.
-
-#### Files
-
-| File | What it is |
-|---|---|
-| `fruit.py` | The pipeline as a command line: `status`, `clips`, `train`, `train-detector`, `evaluate`, `video`, `counts`, `check`, `boxes`, … (`python fruit.py --help`). |
-| `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a job, `setup_env.sh` builds the environment, `config.sh` holds the paths. What each one does and how to change the environment: [`../hpcc/README.md`](#the-environments). |
-| `requirements.txt` | The environment's Python packages, with what each one is for. |
-| `notebooks/MSU_FRUIT_SAM2_pipeline.ipynb` | The whole pipeline as a notebook, with the labelling screen. Colab, or Jupyter on the HPCC. |
-| `configs/lineup.yaml` | The models the leaderboard scores. Add any model here. |
-| `model/` | The fine-tuned SAM 2.1 the team ships ([model/README.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/sam2_pipeline/model/README.md)). |
-| `INSTALL.md`, `environment.yml` | Install guide and conda environment for a laptop. |
-| `demo.ipynb` | 10-minute demo on public grapes: score pretrained SAM 2.1, fine-tune it, score again. |
-| `count_test.ipynb` | Our YOLO26 → SAM 2.1 counts against hand counts on 27 WGISD photos. |
-| `tests/test_install.py` | One-minute install check. |
-| `fruit_sam2.py` | The notebook's tool cells as one module. Generated; do not edit. |
-| `source/` | The notebooks' cells and `build.py`. Edit a cell, run `python source/build.py`, commit the regenerated files. |
-| `examples/my_model.py` | Template for scoring your own model. |
-
-**The project folder** is [`../data/`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/data/README.md) (every `fruit.py` command uses it unless you pass `--project`): `videos/`, `dataset/` (clips and labels), `predictions/`, `models/`, `results/`, `runs/`. In Colab it is on Google Drive; the demo keeps to `data/demo/`.
 
 #### Words used here
 
