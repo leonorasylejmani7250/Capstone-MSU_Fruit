@@ -7,9 +7,9 @@ List it in a lineup file and run `python fruit.py evaluate`:
       class: ../examples/my_model.py:MyModel
       args: {threshold: 0.5}
 
-or, in the notebook:
+or, in a notebook:
 
-    benchmark({"my own model": MyModel(threshold=0.5)})
+    F.benchmark({"my own model": MyModel(threshold=0.5)})
 
 The contract is one method. predict(clip, prompts) gets a clip and returns a [T, H, W]
 integer array: 0 = background, 1, 2, 3 … = one number per grape cluster. Keep a
@@ -22,9 +22,9 @@ frames; `clip.hw` is (H, W).
 
 import numpy as np
 
-try:  # command line / HPCC: the pipeline module
+try:
     from fruit_sam2 import Model
-# notebook: the pipeline put its Model class here before loading this file
+# loaded from a lineup file: the pipeline put its Model class here first
 except ImportError:
     Model = globals().get("Model", object)
 

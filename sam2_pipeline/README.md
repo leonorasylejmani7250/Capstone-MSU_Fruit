@@ -162,10 +162,11 @@ COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and 
 | File | What it is |
 |---|---|
 | `fruit.py` | The pipeline as a command line: `status`, `clips`, `train`, `train-detector`, `evaluate`, `video`, `counts`, `check`, `boxes`, … (`python fruit.py --help`). |
+| `fruit_sam2.py` | The pipeline's code, in one file: clips and labels, SAM 2.1, the labelling screen, scoring, the leaderboard, training, counting. `fruit.py` and the notebooks call it. |
 | `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a job, `setup_env.sh` builds the environment, `config.sh` holds the paths. What each one does and how to change the environment: [`../hpcc/README.md`](../hpcc/README.md#the-environments). |
 | `requirements.txt` | The environment's Python packages, with what each one is for. |
 | `label.ipynb` | The labelling screen alone, on the clips in `data/dataset/`: four cells ([`../LABELLING.md`](../LABELLING.md)). |
-| `notebooks/MSU_FRUIT_SAM2_pipeline.ipynb` | The whole pipeline as one notebook, for Colab. |
+| `notebooks/MSU_FRUIT_SAM2_pipeline.ipynb` | The whole pipeline step by step in one notebook, with a demo on public grapes. For Colab. |
 | `configs/lineup.yaml` | The models the leaderboard scores. Add any model here. |
 | `model/` | The fine-tuned SAM 2.1 the team ships ([model/README.md](model/README.md)). |
 | `INSTALL.md`, `environment.yml` | Install guide and conda environment for a laptop. |
@@ -173,8 +174,6 @@ COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and 
 | `count_test.ipynb` | Our YOLO26 → SAM 2.1 counts against hand counts on 27 WGISD photos. |
 | `tests/test_install.py` | One-minute install check. |
 | `tests/test_labelling.py` | What the labelling tools may change, on clips made for the test: `python -m unittest discover -s tests`, seconds, no GPU. |
-| `fruit_sam2.py` | The notebook's tool cells as one module. Generated; do not edit. |
-| `source/` | The notebooks' cells and `build.py`. Edit a cell, run `python source/build.py`, commit the regenerated files. |
 | `examples/my_model.py` | Template for scoring your own model. |
 
 **The project folder** is [`../data/`](../data/README.md) (every `fruit.py` command uses it unless you pass `--project`): `videos/`, `dataset/` (clips and labels), `predictions/`, `models/`, `results/`, `runs/`. In Colab it is on Google Drive; the demo keeps to `data/demo/`.

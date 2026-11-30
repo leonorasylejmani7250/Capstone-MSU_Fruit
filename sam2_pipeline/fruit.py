@@ -55,6 +55,7 @@ and the newest SAM 2.1 weights in model/.
 """
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -122,11 +123,11 @@ def cmd_status(F, a):
         "fine-tuned weights in the project's models/: "
         f"{', '.join(m.name for m in models) or 'none yet'}"
     )
+    import pandas as pd
+
     for f in sorted(F.RESULTS.glob("leaderboard_*.csv")):
         if f.name.endswith("_details.csv"):
             continue
-        import pandas as pd
-
         print(f"\n{f.name}:")
         F.show_board(pd.read_csv(f))
 
@@ -243,8 +244,6 @@ def _detector_rows(F):
     runs/<name>/weights/best.pt. The row says what it started from: e.g. 'yolo26n-seg ·
     WGISD → fine-tuned on our clips (yolo26_grapes_v1)'.
     """
-    import json
-
     rows = {}
     for best in sorted(F.RUNS.glob("*/weights/best.pt")):
         run = best.parents[1]
@@ -276,8 +275,6 @@ def _folder_rows(F):
     '<model> · text 'grape cluster' · zero-shot' or '… → fine-tuned on our clips
     (<run>)'). Scored like any other model.
     """
-    import json
-
     rows = {}
     for recipe in sorted(F.PRED.glob("*/recipe.json")):
         row = json.loads(recipe.read_text()).get("row") or recipe.parent.name
@@ -411,8 +408,6 @@ def cmd_boxes(F, a):
     input size `auto` picks for each clip. One folder per detector in boxes/, one JSON
     per clip: {frame: [[x0, y0, x1, y1, score], …]} in the clip's pixels.
     """
-    import json
-
     clips = F.get_clips(a.split, labelled=True)
     if not clips:
         sys.exit(

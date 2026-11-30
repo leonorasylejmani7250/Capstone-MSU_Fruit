@@ -23,7 +23,7 @@ CODE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$CODE_DIR/hpcc/config.sh"
 
 # The version of Meta's SAM 2 code that step 3 fetches (facebookresearch/sam2,
-# 2024-12-15). source/cells/030_setup.py holds the same line for the notebook.
+# 2024-12-15). fruit_sam2.py holds the same line, for where this script has not run.
 SAM2_COMMIT="2b90b9f5ceec907a1c18123530e92e794ad901a4"
 
 echo "code:      $CODE_DIR"

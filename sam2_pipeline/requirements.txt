@@ -7,9 +7,9 @@
 # package or fix a version (name==1.2.3), edit a line here and run hpcc/setup_env.sh
 # again. The same packages are listed in two more places, for the two other ways the
 # pipeline is installed; keep them in step when the code needs a new one:
-#   environment.yml              the conda environment for a laptop (INSTALL.md)
-#   source/cells/030_setup.py    what the notebook installs by itself in Colab
-#                                (then: python source/build.py)
+#   environment.yml    the conda environment for a laptop (INSTALL.md)
+#   fruit_sam2.py      `_pip`, near its top: what the code installs by itself where a
+#                      package is missing, as in Colab
 
 # Meta's SAM 2 code needs these: the first two to build the model, the next five to
 # fine-tune it (pycocotools also reads the run-length masks of imported COCO labels).
