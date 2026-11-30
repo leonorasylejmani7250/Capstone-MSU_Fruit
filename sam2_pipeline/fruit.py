@@ -35,8 +35,8 @@ Commands:
   python fruit.py export-yolo
       labels out as a YOLO dataset
 
-Labelling needs a screen: open notebooks/MSU_FRUIT_SAM2_pipeline.ipynb in Colab or in
-OnDemand Jupyter.
+Labelling needs a screen: open label.ipynb in OnDemand Jupyter, or
+notebooks/MSU_FRUIT_SAM2_pipeline.ipynb in Colab.
 
 Options for every command (--project, --size) can go before or after the command name:
 

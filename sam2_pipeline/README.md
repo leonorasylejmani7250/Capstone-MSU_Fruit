@@ -164,13 +164,15 @@ COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and 
 | `fruit.py` | The pipeline as a command line: `status`, `clips`, `train`, `train-detector`, `evaluate`, `video`, `counts`, `check`, `boxes`, … (`python fruit.py --help`). |
 | `hpcc/` | On the HPCC: `activate.sh` for a terminal, `run.sb` for a job, `setup_env.sh` builds the environment, `config.sh` holds the paths. What each one does and how to change the environment: [`../hpcc/README.md`](../hpcc/README.md#the-environments). |
 | `requirements.txt` | The environment's Python packages, with what each one is for. |
-| `notebooks/MSU_FRUIT_SAM2_pipeline.ipynb` | The whole pipeline as a notebook, with the labelling screen. Colab, or Jupyter on the HPCC. |
+| `label.ipynb` | The labelling screen alone, on the clips in `data/dataset/`: four cells ([`../LABELLING.md`](../LABELLING.md)). |
+| `notebooks/MSU_FRUIT_SAM2_pipeline.ipynb` | The whole pipeline as one notebook, for Colab. |
 | `configs/lineup.yaml` | The models the leaderboard scores. Add any model here. |
 | `model/` | The fine-tuned SAM 2.1 the team ships ([model/README.md](model/README.md)). |
 | `INSTALL.md`, `environment.yml` | Install guide and conda environment for a laptop. |
 | `demo.ipynb` | 10-minute demo on public grapes: score pretrained SAM 2.1, fine-tune it, score again. |
 | `count_test.ipynb` | Our YOLO26 → SAM 2.1 counts against hand counts on 27 WGISD photos. |
 | `tests/test_install.py` | One-minute install check. |
+| `tests/test_labelling.py` | What the labelling tools may change, on clips made for the test: `python -m unittest discover -s tests`, seconds, no GPU. |
 | `fruit_sam2.py` | The notebook's tool cells as one module. Generated; do not edit. |
 | `source/` | The notebooks' cells and `build.py`. Edit a cell, run `python source/build.py`, commit the regenerated files. |
 | `examples/my_model.py` | Template for scoring your own model. |

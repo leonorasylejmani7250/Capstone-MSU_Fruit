@@ -3,6 +3,7 @@
 Sources (edit these), each a folder with one file per notebook cell:
 
     cells/              the pipeline notebook
+    label_cells/        the labelling notebook
     demo_cells/         the short demo notebook
     count_test_cells/   the count test on the WGISD test photos
 
@@ -11,6 +12,7 @@ Generated (do not edit by hand), all under sam2_pipeline/:
     notebooks/MSU_FRUIT_SAM2_pipeline.ipynb   the full notebook
     fruit_sam2.py       the notebook's tool cells as one module, which fruit.py
                         and the HPCC jobs import
+    label.ipynb         the labelling screen alone, on the clips in data/
     demo.ipynb          the quick demo
     count_test.ipynb    detector → SAM 2.1 counts against hand counts on 27 photos
 
@@ -27,6 +29,7 @@ import nbformat as nbf
 
 HERE = Path(__file__).resolve().parent
 CELLS = HERE / "cells"
+LABEL_CELLS = HERE / "label_cells"
 DEMO_CELLS = HERE / "demo_cells"
 COUNT_CELLS = HERE / "count_test_cells"
 
@@ -121,6 +124,7 @@ def module(path):
 
 if __name__ == "__main__":
     notebook(CELLS, PIPE / "notebooks" / "MSU_FRUIT_SAM2_pipeline.ipynb")
+    notebook(LABEL_CELLS, PIPE / "label.ipynb", colab_gpu=False)
     notebook(DEMO_CELLS, PIPE / "demo.ipynb", colab_gpu=False)
     notebook(COUNT_CELLS, PIPE / "count_test.ipynb", colab_gpu=False)
     module(PIPE / "fruit_sam2.py")

@@ -467,18 +467,44 @@ class LabelEditor(ClipLabels):
                 )
 
 
+def label_progress():
+    """How far the labelling is: for val and for train, the clips still to do, the
+    drafts and the clips marked done.
+    """
+    t, words = clips_table(), {"none": "to do", "draft": "draft", "done": "done"}
+    # val first, then train; a clip that has no split yet comes last
+    splits = ["val", "train"] + sorted(set(t["split"]) - {"val", "train"})
+    table = pd.DataFrame(
+        {
+            word: [int(((t["split"] == s) & (t["labels"] == k)).sum()) for s in splits]
+            for k, word in words.items()
+        },
+        index=[s or "no split yet" for s in splits],
+    )
+    table["clips"] = table.sum(axis=1)
+    return table
+
+
 def label(clip=None, size=None, ckpt=None):
-    """Open the labelling screen. Pick a clip from the menu, or pass a clip name."""
+    """Open the labelling screen. Pick a clip from the menu, or pass a clip name.
+    Without a name it opens on the first clip that is not done yet.
+    """
     clip = clip.name if isinstance(clip, Clip) else clip
     # the val clips first
-    names = list(
-        clips_table().sort_values("split", key=lambda s: s != "val", kind="stable")[
-            "clip"
-        ]
-    )
+    t = clips_table().sort_values("split", key=lambda s: s != "val", kind="stable")
+    names = list(t["clip"])
     if not names:
-        print("No clips yet: add videos and cut clips first (Steps 1 and 2).")
+        print(
+            "No clips yet: cut the videos into clips first (Step 2 of the pipeline "
+            "notebook, or `python fruit.py clips`)."
+        )
         return
+    if clip is None:
+        # a clip a teammate has begun is theirs: open on the first one nobody is on
+        meta, me = _load_meta(), _me()
+        open_ = [n for n, lab in zip(names, t["labels"]) if lab != "done"]
+        free = [n for n in open_ if meta.get(n, {}).get("by") in (None, "", me)]
+        clip = (free or open_ or names)[0]
 
     def menu():
         t, meta, me = clips_table().set_index("clip"), _load_meta(), _me()
@@ -499,7 +525,7 @@ def label(clip=None, size=None, ckpt=None):
 
     pick = widgets.Dropdown(
         options=menu(),
-        value=clip or names[0],
+        value=clip,
         description="clip",
         layout=widgets.Layout(width="620px"),
     )
@@ -536,8 +562,19 @@ def draft_labels(model, clips=None, overwrite=False):
         for n, lab in zip(t["clip"], t["labels"])
         if lab == "none" or (overwrite and lab == "draft")
     ]
+
+    def on_disk(clip):
+        try:
+            files = (ANN / clip.name).glob("*.png")
+            return sorted((f.name, f.stat().st_mtime_ns) for f in files)
+        except OSError:  # a file went away while we looked: somebody is writing
+            return None
+
+    # The model takes a while. A clip whose label files change in that time is one a
+    # teammate has begun on the labelling screen, and it stays theirs.
+    before = {c.name: on_disk(c) for c in todo}
     model.prepare()
-    empty = 0
+    made = empty = taken = 0
     for clip in tqdm(todo, desc="drafting"):
         back = getattr(model, "backward", None)
         if back is not None:
@@ -547,11 +584,20 @@ def draft_labels(model, clips=None, overwrite=False):
         finally:
             if back is not None:
                 model.backward = back
+        if not clips and on_disk(clip) != before[clip.name]:
+            taken += 1
+            continue
         clip.save_labels(ids)
         _save_prompts(clip.name, getattr(model, "last_prompts", []))
         set_meta(clip.name, status="draft")
+        made += 1
         empty += not ids.any()
-    print(f"drafted {len(todo)} clip(s). Next: label() to check each one.")
+    print(f"drafted {made} clip(s). Next: label() to check each one.")
+    if taken:
+        print(
+            f"{taken} clip(s) were left as they are: someone began to label them "
+            "while the model was at work."
+        )
     if empty:
         print(f"⚠️  the detector found nothing in {empty} of them. " + NOTHING_FOUND)
 

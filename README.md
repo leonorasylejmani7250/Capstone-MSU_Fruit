@@ -85,6 +85,7 @@ Each runs in its folder, with that folder's environment active: on the HPCC afte
 | Folder | Command | What it checks | Guide |
 |---|---|---|---|
 | `sam2_pipeline/` | `python tests/test_install.py` | The install: every package loads, SAM 2.1 outlines and follows a shape through three frames, and the scoring code gives a perfect prediction a perfect score. About a minute the first time; ends with `INSTALL OK`. | [`sam2_pipeline/INSTALL.md`](sam2_pipeline/INSTALL.md#4-test-the-install) |
+| `sam2_pipeline/` | `python -m unittest discover -s tests` | The labelling tools, without a GPU, on clips made for the test: opening the labelling screen changes no file, drafting fills only the clips without labels, and a clip a teammate begins in the meantime is left alone. Seconds; ends with `OK`. | [`LABELLING.md`](LABELLING.md) |
 | `yolo26_pipeline/`, `yolo11_pipeline/` | `python -m unittest discover -s tests` | Without a GPU: the folders the pipeline reads, the WGISD labels, the video with the clusters drawn in, and the choice of the input size. Seconds; ends with `OK`. | [`yolo26_pipeline/INSTALL.md`](yolo26_pipeline/INSTALL.md#4-test-the-install), [`yolo11_pipeline/INSTALL.md`](yolo11_pipeline/INSTALL.md#4-test-the-install) |
 | `results/` | `python -m unittest discover -s tests` | The results page holds the tables and the figures of its leaderboard, the scripts read every kind of row, and `publish.py` publishes a round once, against stand-ins for GitHub. Under a minute; ends with `OK`. | [`results/README.md`](results/README.md#check) |
 

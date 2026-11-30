@@ -67,7 +67,7 @@ Second notebook: `count_test.ipynb` runs our YOLO26 → SAM 2.1 on 27 WGISD phot
 
 **MSU HPCC:** [README.md](README.md).
 
-**This computer:** `cd notebooks && jupyter notebook`, open the pipeline notebook, untick `DEMO`, set `PROJECT_DIR = "../../data"`. Command line: `python fruit.py status`.
+**This computer:** `cd notebooks && jupyter notebook`, open the pipeline notebook, untick `DEMO`, set `PROJECT_DIR = "../../data"`. Command line: `python fruit.py status`. To label only: `jupyter notebook` from this folder, open `label.ipynb`, **Run ▸ Run All Cells** ([`../LABELLING.md`](../LABELLING.md)).
 
 **Google Colab** (free GPU; videos go to Google Drive):
 
