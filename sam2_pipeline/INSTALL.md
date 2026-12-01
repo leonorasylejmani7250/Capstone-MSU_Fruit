@@ -90,5 +90,5 @@ Everything is on Drive, so after a disconnect **Run all** picks up where you wer
 | `Installing pip dependencies` spins for more than 30 minutes on a Mac | macOS 11 or 12: Ctrl+C, `rm -rf ./envs`, use the `PIP_ONLY_BINARY=…` command from section 3. |
 | `conda env create` fails on the pip step (`ReadTimeoutError`) | `conda activate ./envs && pip install --timeout 120 -r requirements.txt`, then `pip install torch torchvision`. |
 | `test_install.py` cannot download | Needs github.com and dl.fbaipublicfiles.com on the first run. |
-| `Start Jupyter from the sam2_pipeline folder` | Run `jupyter notebook` from `Capstone-MSU_Fruit/sam2_pipeline`. |
+| `Start Jupyter from the sam2_pipeline folder`, or `Open this notebook from the sam2_pipeline folder` | Run `jupyter notebook` from `Capstone-MSU_Fruit/sam2_pipeline`. |
 | Anything else on Windows | WSL (Ubuntu), or Colab. |

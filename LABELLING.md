@@ -15,7 +15,7 @@ A cluster is what the vine carries when the video was shot: early in the season 
 On the MSU HPCC, after `bash hpcc/setup.sh` ([hpcc/README.md](hpcc/README.md)) and with the video cut into clips ([data/README.md](data/README.md#video-from-sharepoint), "Video from SharePoint", step 3):
 
 1. <https://ondemand.hpcc.msu.edu> ▸ *Interactive Apps* ▸ *Jupyter*. In the form: 3 hours (a session of under four hours starts much sooner), 4 cores, 16 GB of memory, Jupyter Lab ticked; Jupyter location *Conda Environment using Miniforge3 module*, with the environment `~/envs/fruit_sam2`; *Use GPUs* ticked, *Number of GPUs* 1, *GPU type* `h200`, `a100` or `l40s`. *Launch*, then *Connect* when the session is running. When its hours are up, start another: the labelling screen saves every change at once.
-2. Open `Capstone-MSU_Fruit/sam2_pipeline/label.ipynb` and choose *Run ▸ Run All Cells*. Under *2. What is left* it shows how many clips are still to do, drafted and done. The labelling screen opens under *4. Label*, on the first clip that is not done.
+2. Open `Capstone-MSU_Fruit/sam2_pipeline/label.ipynb` and choose *Run ▸ Run All Cells*. There is nothing to set: it opens the clips in the clone's `data/` folder, which on the HPCC are the team's shared clips, and its first cell prints where they are. Under *2. What is left* it shows how many clips are still to do, drafted and done. The labelling screen opens under *4. Label*, on the first clip that is not done.
 
 The notebook cuts no clips and moves none between `train` and `val`. A clip that is labelled changes only when you change it on the screen.
 
