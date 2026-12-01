@@ -26,8 +26,10 @@ Every video of a folder, as a batch job (videos that have a total are skipped):
 
 ```bash
 cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
-sbatch --time=04:00:00 hpcc/run.sb run.py video ../data/videos/2026/Grape--DJIOsmo
+sbatch --gpus=h200:1 --time=04:00:00 hpcc/run.sb run.py video ../data/videos/2026/Grape--DJIOsmo
 ```
+
+The job asks for an H200: on a video the model used up to 72 GB of GPU memory on our rows, more than an A100 (40 GB) has.
 
 ### 2. Score the released model on our labelled clips
 

@@ -4,7 +4,7 @@
 #
 #    cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
 #    sbatch hpcc/run.sb run.py clips
-#    sbatch hpcc/run.sb run.py video ../data/videos/row3.mp4
+#    sbatch --gpus=h200:1 hpcc/run.sb run.py video ../data/videos/row3.mp4
 #    sbatch --time=04:00:00 hpcc/run.sb finetune.py --run grapes_v1
 #
 # Everything after `run.sb` is run as `python <script> <arguments>`. The defaults below
