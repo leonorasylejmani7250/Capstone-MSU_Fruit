@@ -1,5 +1,5 @@
 # MSU FRUIT: HPCC instructions, labelling guide and pipeline guide
-The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `837a253`) as one file, in this order:
+The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `c804f33`) as one file, in this order:
 
 1. [HPCC instructions](#hpcc-instructions): the whole workflow on the MSU HPCC, from logging in to the cluster counts
 2. [Labelling guide](#labelling-guide)
@@ -315,7 +315,7 @@ A new model gets a folder of its own and an environment of its own. Nothing chan
    - `<clip>/<frame>.png` for every frame of every val clip, named like the frame in `data/dataset/JPEGImages/<clip>/`. A pixel's value is the number of the cluster it belongs to, 0 where there is none, and a cluster keeps its number through the clip.
    - `recipe.json`, in which `"row"` is the model's name on the leaderboard.
 
-   The val clips are the entries of `data/dataset/clips.json` with `"split": "val"` and `"status": "done"`. The leaderboard ([`sam2_pipeline/README.md`](#4-the-leaderboard), step 4) then scores the folder like every other model, and the model itself only ever runs in its own environment. `cmd_clips` in `sam3_pipeline/run.py` writes such a folder. A weights file that Ultralytics can open can be named in `sam2_pipeline/configs/lineup.yaml` instead, which runs it in the SAM 2.1 environment ([`sam2_pipeline/README.md`](#scoring-any-model), "Scoring any model").
+   The val clips are the entries of `data/dataset/clips.json` with `"split": "val"` and `"status": "done"`. The leaderboard ([`sam2_pipeline/README.md`](#4-the-leaderboard), step 4) then scores the folder like every other model, and the model itself only ever runs in its own environment. `cmd_clips` and `write_recipe` in `sam3_pipeline/run.py` write such a folder. A weights file that Ultralytics can open can be named in `sam2_pipeline/configs/lineup.yaml` instead, which runs it in the SAM 2.1 environment ([`sam2_pipeline/README.md`](#scoring-any-model), "Scoring any model").
 4. **The row's name.** The results page reads what a model is from its name ([`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md)): `<model> · … · zero-shot` or `<model> · … · pretrained` for a model as it was released, `<model> · … → fine-tuned on our clips (<run name>)` for one trained on our clips, `<detector> → <model> …` for a detector in front of a model.
 5. **The two scripts that run every model.** `hpcc/run_all.sh` and `hpcc/count_rows.sh` name each pipeline's jobs. Add the new model's jobs beside the SAM 3 ones, which are the pattern: skipped when the environment is missing, submitted from the model's folder through its `hpcc/run.sb`, and in `run_all.sh` added to `DEPS`, so that the leaderboard waits for them. A whole video's count is one line in `data/results/cluster_counts.csv`, with the columns `video`, `model`, `clusters`, `seconds`, `pipeline` and `written`.
 6. **The guides.** A row in "The pipelines" of the [root README](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/README.md) and in the tables of [The environments](#the-environments) and [What `setup.sh` does](#what-setupsh-does).
@@ -360,7 +360,7 @@ A cluster is what the vine carries when the video was shot: early in the season 
 On the MSU HPCC, after `bash hpcc/setup.sh` ([hpcc/README.md](#hpcc-instructions)) and with the video cut into clips ([data/README.md](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/data/README.md#video-from-sharepoint), "Video from SharePoint", step 3):
 
 1. <https://ondemand.hpcc.msu.edu> ▸ *Interactive Apps* ▸ *Jupyter*. In the form: 3 hours (a session of under four hours starts much sooner), 4 cores, 16 GB of memory, Jupyter Lab ticked; Jupyter location *Conda Environment using Miniforge3 module*, with the environment `~/envs/fruit_sam2`; *Use GPUs* ticked, *Number of GPUs* 1, *GPU type* `h200`, `a100` or `l40s`. *Launch*, then *Connect* when the session is running. When its hours are up, start another: the labelling screen saves every change at once.
-2. Open `Capstone-MSU_Fruit/sam2_pipeline/label.ipynb` and choose *Run ▸ Run All Cells*. Under *2. What is left* it shows how many clips are still to do, drafted and done. The labelling screen opens under *4. Label*, on the first clip that is not done.
+2. Open `Capstone-MSU_Fruit/sam2_pipeline/label.ipynb` and choose *Run ▸ Run All Cells*. There is nothing to set: it opens the clips in the clone's `data/` folder, which on the HPCC are the team's shared clips, and its first cell prints where they are. Under *2. What is left* it shows how many clips are still to do, drafted and done. The labelling screen opens under *4. Label*, on the first clip that is not done.
 
 The notebook cuts no clips and moves none between `train` and `val`. A clip that is labelled changes only when you change it on the screen.
 
@@ -617,7 +617,7 @@ COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and 
 | `cannot find videos/…` | The path is under `data/videos/`: `python fruit.py status` lists every video with its path. |
 | `Killed` in the middle of a run in the terminal | The process used up its two hours of CPU time on the development node. Submit the run as a batch job: the same line with `sbatch` in place of `bash --login`. |
 | Job log: weights download fails | Compute nodes may be offline. On a development node: `python fruit.py download --sizes base_plus`. |
-| `CUDA out of memory` while scoring | Smaller SAM 2.1 (`size:` in `configs/lineup.yaml`) or a bigger GPU (`sbatch --gpus=a100:1 …`). |
+| `CUDA out of memory` while scoring | Smaller SAM 2.1 (`size:` in `configs/lineup.yaml`), or a bigger GPU than the A100 the job asks for (`sbatch --gpus=h200:1 …`). |
 | `setup_env.sh` fails at `pip install torch` | Run it on a development node. If its final check fails on a GPU node, ask ICER which CUDA version the drivers support, `pip uninstall -y torch torchvision`, change `cu126` in the script, re-run. |
 | Labelling screen blank in Colab | Runtime ▸ Restart session, Run all. In OnDemand, use JupyterLab. |
 | Fine-tuned model scores worse | Fewer steps, or more labelled clips; check the labels the comparison video shows going wrong. |
@@ -972,7 +972,7 @@ The commands are then the ones above without the `source hpcc/activate.sh` and `
 | `401` / `GatedRepoError` on download | Access to `facebook/sam3.1` not approved yet, or `hf auth login` not done on this machine. |
 | `Killed` in the middle of a run in the terminal | The process used up the two hours of CPU time it gets on a development node. Submit the run as a batch job: `sbatch --time=04:00:00 hpcc/run.sb` and then the command without `python`. |
 | `the model was following 256 objects, as many as --max-objects lets it, and left new ones out` at the end of a video | The count of that video is too low, so it has no total. Run the same command again with a higher limit at its end, `--max-objects 512`: in a folder, only the videos without a total are counted. |
-| `CUDA out of memory` | `run.py`: lower `--max-objects`, shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
+| `CUDA out of memory` | `run.py video` as a batch job: ask for an H200, `--gpus=h200:1` after `sbatch`, as in step 1. Else lower `--max-objects` or shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
 | `No module named sam3.train`, `psutil`, `einops`, `pycocotools` or `pkg_resources` | `python -m pip install -r requirements.txt`: it holds the `[train]` extra and the packages `sam3` imports without declaring them. |
 | The fine-tuning job fails with `training stops` after `matrix contains invalid numeric entries` or `Loss is nan` | On more than 20 training steps the model's output or the loss was not finite, or the weights themselves are no longer finite; the line with `training stops` says which. The last finished epoch is saved: make the model from it with `python finetune.py --run grapes_v1 --merge-only ../data/runs/sam3_1_grapes_v1/checkpoints/checkpoint.pt`. |
 | `No detector weights matched` after training | The trained checkpoint is kept in `../data/runs/sam3_1_<run>/checkpoints/`; open an issue with the first lines of `unmatched_tensors` from the `.json`. |
