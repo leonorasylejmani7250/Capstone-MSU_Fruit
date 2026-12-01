@@ -31,8 +31,8 @@ Then `python run.py clips` uses the new weights (the newest .pt in model/) and `
 fruit.py evaluate` in ../sam2_pipeline scores them as "<model> · text '…' → fine-tuned
 on our clips (<run>)".
 
---dry-run does step 1, writes the recipe and
-prints the training command without running it.
+--dry-run does step 1, writes the recipe and prints the training command without
+running it.
 
 --merge-only <checkpoint> does step 3 alone: it makes the model from a checkpoint that
 is already trained, such as the last finished epoch of a run that stopped.
@@ -41,6 +41,7 @@ is already trained, such as the last finished epoch of a run that stopped.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import os
 import shutil
@@ -275,10 +276,9 @@ def trainer_env() -> dict:
 
 
 def merge(base: Path, trained: Path, out: Path) -> tuple[int, list[str], int | None]:
-    """Put the fine-tuned detector weights into the
-    released video checkpoint (detector + tracker). Returns the number of tensors
-    replaced, the names not matched, and the number of epochs the trained checkpoint
-    holds (None if it does not say).
+    """Put the fine-tuned detector weights into the released video checkpoint (detector
+    + tracker). Returns the number of tensors replaced, the names not matched, and the
+    number of epochs the trained checkpoint holds (None if it does not say).
     """
     import torch
 
@@ -396,8 +396,9 @@ def main():
     out = P.MODEL_DIR / f"{P.NAME}_{args.run}.pt"
     print(f'{P.MODEL_NAME} fine-tuning "{args.run}" · project folder {data}')
 
+    # Meta's trainer has to be there before anything is exported or written.
     try:
-        import sam3.train  # noqa: F401
+        importlib.import_module("sam3.train")
     except ImportError as e:
         sys.exit(
             f"Meta's trainer is not installed in this environment ({e}). Install: "

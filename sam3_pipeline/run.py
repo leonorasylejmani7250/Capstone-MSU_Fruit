@@ -104,8 +104,8 @@ def build_predictor(
     - use_fa3=False: its attention layers use PyTorch's own attention. Meta's default
       calls FlashAttention 3 (the module flash_attn_interface), a separate package.
     - A session starts without the arguments the SAM 3.1 model does not take. Meta's
-      predictor passes offload_state_to_cpu to every
-      model, and only the SAM 3 model accepts it.
+      predictor passes offload_state_to_cpu to every model, and only the SAM 3 model
+      accepts it.
     - for_video: the objects that come into view on a later frame are followed as a
       group of their own, as SAM 3 follows them (is_multiplex_dynamic = False). Meta's
       setting for SAM 3.1 gives them the free places of an earlier group, which was
@@ -320,6 +320,25 @@ def boxes_label(checkpoint: Path | None, detector: str) -> tuple[str, str]:
     return f"{P.NAME}_release", f"{detector} → {P.MODEL_NAME} pretrained"
 
 
+def write_recipe(
+    folder: Path, row: str, checkpoint: Path | None, split: str, clips: list[str], **how
+) -> None:
+    """recipe.json of a folder of masks. `row` is the model's name on the leaderboard,
+    which `fruit.py evaluate` reads from here; the rest says how the masks were made.
+    """
+    recipe = {
+        "row": row,
+        "pipeline": P.NAME,
+        "model": P.MODEL_NAME,
+        **how,
+        "weights": str(checkpoint) if checkpoint else f"Meta's release ({P.HF_REPO})",
+        "split": split,
+        "clips": clips,
+        "written": time.strftime("%Y-%m-%d %H:%M"),
+    }
+    (folder / "recipe.json").write_text(json.dumps(recipe, indent=1))
+
+
 def clips_from_boxes(args, data: Path, checkpoint: Path | None, todo: list[str]):
     """`clips --boxes`: for each detector, SAM 3 follows its boxes on every clip."""
     if P.VERSION != "sam3":
@@ -361,23 +380,14 @@ def clips_from_boxes(args, data: Path, checkpoint: Path | None, todo: list[str])
                 f"{clip}: {len(frames)} frames, {len(np.unique(masks)) - 1} objects → "
                 f"{out_root / clip}"
             )
-        (out_root / "recipe.json").write_text(
-            json.dumps(
-                {  # fruit.py evaluate reads this to name the row
-                    "row": row,
-                    "pipeline": P.NAME,
-                    "model": P.MODEL_NAME,
-                    "boxes": source["detector"],
-                    "detector": source.get("weights"),
-                    "weights": str(checkpoint)
-                    if checkpoint
-                    else f"Meta's release ({P.HF_REPO})",
-                    "split": args.split,
-                    "clips": todo,
-                    "written": time.strftime("%Y-%m-%d %H:%M"),
-                },
-                indent=1,
-            )
+        write_recipe(
+            out_root,
+            row,
+            checkpoint,
+            args.split,
+            todo,
+            boxes=source["detector"],
+            detector=source.get("weights"),
         )
         print(f"{name}: done, row: {row}")
     print(
@@ -402,8 +412,8 @@ def frames_as_video(frames: list[Path], fps: float = 6) -> Path:
 
 
 def cmd_clips(args, data: Path, checkpoint: Path | None):
-    """Masks for every labelled clip of one split,
-    written where the SAM 2.1 leaderboard reads them.
+    """Masks for every labelled clip of one split, written where the SAM 2.1
+    leaderboard reads them.
     """
     clips = json.loads((data / "dataset" / "clips.json").read_text())
     todo = [
@@ -417,7 +427,8 @@ def cmd_clips(args, data: Path, checkpoint: Path | None):
             "the SAM 2.1 pipeline first."
         )
     if args.boxes:
-        return clips_from_boxes(args, data, checkpoint, todo)
+        clips_from_boxes(args, data, checkpoint, todo)
+        return
     folder, row = weights_label(checkpoint)
     out_root = data / "predictions" / (args.name or folder)
     predictor = build_predictor(args.max_objects, checkpoint)
@@ -428,9 +439,8 @@ def cmd_clips(args, data: Path, checkpoint: Path | None):
             masks, full = track_text(
                 predictor, frames[0].parent, args.text, (h, w), len(frames), args.prob
             )
-        except (
-            Exception
-        ) as e:  # a folder of frames refused: give it a video file instead
+        except Exception as e:
+            # a folder of frames refused: give the model a video file instead
             print(
                 f"  frame folder refused ({type(e).__name__}); retrying with a "
                 "temporary video"
@@ -455,27 +465,17 @@ def cmd_clips(args, data: Path, checkpoint: Path | None):
                 f"  {at_the_limit(full, args.max_objects)} A higher limit: "
                 f"--max-objects {2 * args.max_objects}"
             )
-    (out_root / "recipe.json").write_text(
-        json.dumps(
-            {  # fruit.py evaluate reads this to name the row
-                "row": row.format(text=args.text),
-                "pipeline": P.NAME,
-                "model": P.MODEL_NAME,
-                "text": args.text,
-                "weights": str(checkpoint)
-                if checkpoint
-                else f"Meta's release ({P.HF_REPO})",
-                "split": args.split,
-                "clips": todo,
-                "written": time.strftime("%Y-%m-%d %H:%M"),
-            },
-            indent=1,
-        )
-    )
+    row = row.format(text=args.text)
+    write_recipe(out_root, row, checkpoint, args.split, todo, text=args.text)
     print(
         f"\nDone: {out_root}\nScore it: cd ../sam2_pipeline && python fruit.py "
-        f"evaluate   (row: {row.format(text=args.text)})"
+        f"evaluate   (row: {row})"
     )
+
+
+def clusters(seen: dict[int, int]) -> int:
+    """The count so far: the ids that have been seen in at least MIN_FRAMES frames."""
+    return sum(1 for frames in seen.values() if frames >= MIN_FRAMES)
 
 
 def stitch(
@@ -483,10 +483,10 @@ def stitch(
 ) -> tuple[np.ndarray, int]:
     """Give the objects of a new stretch their ids for the whole video.
 
-    `shared` is the frame both stretches hold, as the earlier one
-    numbered it: an object whose mask on that frame overlaps an earlier
-    object's (IoU 0.5 or more) takes its id, every other object the
-    next free id. Returns (masks with the new ids, the next free id).
+    `shared` is the frame both stretches hold, as the earlier one numbered it: an
+    object whose mask on that frame overlaps an earlier object's (IoU 0.5 or more) takes
+    its id, every other object the next free id. Returns (masks with the new ids, the
+    next free id).
     """
     lut = np.zeros(int(masks.max()) + 1, np.int64)
     if shared is not None:
@@ -515,8 +515,8 @@ def stitch(
 
 
 def video_key(video: Path, data: Path) -> str:
-    """How a video is named in the count table:
-    its path under videos/, else its file name.
+    """How a video is named in the count table: its path under videos/, else its
+    file name.
     """
     videos = (data / "videos").resolve()
     return (
@@ -621,7 +621,7 @@ def count_video(video: Path, args, data: Path, predictor, model: str) -> None:
                 ids = [int(k) for k in np.unique(m) if k]
                 for k in ids:
                     seen[k] = seen.get(k, 0) + 1
-                total = sum(1 for n in seen.values() if n >= MIN_FRAMES)
+                total = clusters(seen)
                 tint = frame.copy()
                 for k in ids:
                     tint[m == k] = PALETTE[k % len(PALETTE)]
@@ -640,18 +640,14 @@ def count_video(video: Path, args, data: Path, predictor, model: str) -> None:
                 done += 1
                 log.writerow([done, len(ids), total])
             shared, last = masks[-1], frames[-1]
-            print(
-                f"  {done} frames, clusters so far "
-                f"{sum(1 for n in seen.values() if n >= MIN_FRAMES)}",
-                flush=True,
-            )
+            print(f"  {done} frames, clusters so far {clusters(seen)}", flush=True)
     whole = not args.start and not args.seconds and not cap.grab()
     cap.release()
     tmp.unlink(missing_ok=True)
     if overlay is None:
         raise RuntimeError(f"no frames read from {video}")
     overlay.release()
-    total = sum(1 for n in seen.values() if n >= MIN_FRAMES)
+    total = clusters(seen)
     print(f"overlay video: {out_dir / stem}.mp4\ncounts: {out_dir / stem}.csv")
     print(f"Clusters counted: {total} (ids seen in at least {MIN_FRAMES} frames)")
     if full:  # a count known to be too low stays out of the table
@@ -808,10 +804,8 @@ def main():
         args.max_objects = MAX_OBJECTS[args.cmd]
     data = args.data.expanduser().resolve() if args.data else P.DATA
     checkpoint = pick_checkpoint(args.checkpoint)
-    print(
-        f"{P.MODEL_NAME} · weights: {checkpoint or 'Metas release'} · project folder: "
-        f"{data}"
-    )
+    weights = checkpoint or "Meta's release"
+    print(f"{P.MODEL_NAME} · weights: {weights} · project folder: {data}")
     {"clips": cmd_clips, "video": cmd_video}[args.cmd](args, data, checkpoint)
 
 
