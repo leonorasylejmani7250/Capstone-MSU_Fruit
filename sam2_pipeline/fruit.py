@@ -51,8 +51,11 @@ in model/ (the ones the team ships) and in the project's models/, the detectors 
 train-detector wrote to the project's runs/, and the SAM 3 / SAM 3.1 masks in
 predictions/ (each folder with a recipe.json).
 
-`video` uses the YOLO26 in yolo26_pipeline/model/
-and the newest SAM 2.1 weights in model/.
+`video` uses the YOLO26 in yolo26_pipeline/model/ and the newest SAM 2.1 weights in
+model/.
+
+Each command is one function below, cmd_<command>(F, a): F is the pipeline's code
+(fruit_sam2.py, opened on the project folder) and a holds the command's options.
 """
 
 import argparse
@@ -105,6 +108,9 @@ def load(args):
 
 
 def cmd_status(F, a):
+    """The project at a glance: its videos, its clips and how many are labelled, the
+    fine-tuned models, and every leaderboard.
+    """
     vids = F.list_videos()
     print(
         f"\nvideos/: {len(vids)} file(s) (any folder depth; clips = cut from it, done "
@@ -134,6 +140,9 @@ def cmd_status(F, a):
 
 
 def cmd_download(F, a):
+    """Fetch pretrained weights now, on a node with internet, so that a batch job on a
+    compute node finds them.
+    """
     (F.BASE / "weights").mkdir(parents=True, exist_ok=True)
     # Ultralytics saves here; hpcc/run.sb runs jobs from here
     os.chdir(F.BASE / "weights")
@@ -149,6 +158,9 @@ def cmd_download(F, a):
 
 
 def cmd_clips(F, a):
+    """Cut every video that has no clips yet into clips, and give each new clip its
+    split, train or val.
+    """
     # every video under videos/, any depth; files still syncing wait for the next run
     found = F.find_videos()
     if not found:
@@ -171,6 +183,9 @@ def cmd_clips(F, a):
 
 
 def cmd_import_coco(F, a):
+    """Take in labels from a COCO segmentation export: each image becomes a one-frame
+    clip.
+    """
     F.VAL_FRACTION = a.val_fraction
     F.import_coco(
         here(a.json),
@@ -182,6 +197,7 @@ def cmd_import_coco(F, a):
 
 
 def cmd_import_yolo(F, a):
+    """Take in YOLO labels, outlines or boxes: each image becomes a one-frame clip."""
     F.VAL_FRACTION = a.val_fraction
     F.import_yolo_seg(
         here(a.images),
@@ -193,6 +209,7 @@ def cmd_import_yolo(F, a):
 
 
 def cmd_train(F, a):
+    """Fine-tune SAM 2.1 on the labelled train clips and draw the training curve."""
     t0 = time.time()
     init = None
     if a.init:
@@ -284,6 +301,9 @@ def _folder_rows(F):
 
 
 def cmd_evaluate(F, a):
+    """The leaderboard: score the lineup and every model found in the project on the
+    labelled clips of a split, then write the side-by-side videos.
+    """
     models = F.load_lineup(here(a.lineup)) if a.lineup else {}
     if a.finetuned:
         models.update(_finetuned_rows(F))
@@ -325,14 +345,11 @@ def _detector(F, weights, text, **args):
 
 
 def cmd_video(F, a):
+    """Count the clusters in a video, or in every video of a folder: a detector finds
+    them, SAM 2.1 outlines and follows them.
+    """
     video = _video(F, a.video)
-    finder = _detector(
-        F,
-        a.detector_weights_trained or a.detector,
-        a.text,
-        conf=a.conf,
-        imgsz=a.detector_imgsz,
-    )
+    finder = _detector(F, a.detector, a.text, conf=a.conf, imgsz=a.detector_imgsz)
     if a.weights:
         ckpt = (
             here(a.weights) if here(a.weights).exists() else F._project_path(a.weights)
@@ -348,7 +365,7 @@ def cmd_video(F, a):
     pipeline = F.DetectThenSAM2(finder, ckpt=ckpt)
     print("SAM 2.1:", ckpt.name if ckpt else f"{F.SAM2_SIZE} pretrained")
     if not video.is_dir():
-        out, counts, tracks = F.run_on_video(pipeline, video, a.start, a.seconds, a.fps)
+        F.run_on_video(pipeline, video, a.start, a.seconds, a.fps)
         return
     # a folder: every video in it, whole; counted ones are skipped
     videos = F.find_videos(video)
@@ -369,6 +386,7 @@ def cmd_video(F, a):
 
 
 def cmd_counts(F, a):
+    """Print every model's total for every video, and write the table of them."""
     F.count_table()
 
 
@@ -395,6 +413,7 @@ def _detectors(F, a):
 
 
 def cmd_check(F, a):
+    """What every detector sees in a video, at every input size."""
     video = _video(F, a.video)
     found = _detectors(F, a)
     if not found:
@@ -467,6 +486,7 @@ def cmd_boxes(F, a):
 
 
 def cmd_train_detector(F, a):
+    """Fine-tune a YOLO segmentation model on the labelled clips."""
     base = a.base
     # a file (ours, or a project / repository path), not a bare name to download
     if "/" in base or here(base).exists():
@@ -483,6 +503,7 @@ def cmd_train_detector(F, a):
 
 
 def cmd_approve(F, a):
+    """Mark clips done without opening them on the labelling screen."""
     t = F.clips_table()
     names = list(t.loc[t["labels"] == "draft", "clip"]) if a.all_drafts else a.clips
     if not names:
@@ -495,11 +516,18 @@ def cmd_approve(F, a):
 
 
 def cmd_export_yolo(F, a):
+    """Write the labelled clips as a YOLO segmentation dataset."""
     F.export_yolo_seg(every=a.every)
 
 
 def main(argv=None):
+    """Read the command line, open the project folder and run the command."""
+
     def common_options(parser, defaults=True):
+        """The options of every command. The main parser gets them with their
+        defaults and each command without, so that they work before or after the
+        command name.
+        """
         D = (lambda v: v) if defaults else (lambda v: argparse.SUPPRESS)
         parser.add_argument(
             "--project",
@@ -511,9 +539,13 @@ def main(argv=None):
             "--size",
             default=D(os.environ.get("SAM2_SIZE", "base_plus")),
             choices=["tiny", "small", "base_plus", "large"],
+            help="which SAM 2.1 model (default: $SAM2_SIZE, else base_plus)",
         )
         parser.add_argument(
-            "--object-name", default=D(os.environ.get("OBJECT_NAME", "grape cluster"))
+            "--object-name",
+            default=D(os.environ.get("OBJECT_NAME", "grape cluster")),
+            help="what one labelled object is, in messages and in the YOLO dataset "
+            "(default: grape cluster)",
         )
         parser.add_argument(
             "--image-size",
@@ -523,6 +555,7 @@ def main(argv=None):
         )
 
     def size(v):
+        """An input size on the command line: a number, or auto."""
         return v if v == "auto" else int(v)
 
     p = argparse.ArgumentParser(
@@ -547,6 +580,7 @@ def main(argv=None):
         nargs="+",
         default=["tiny", "base_plus"],
         choices=["tiny", "small", "base_plus", "large"],
+        help="the SAM 2.1 sizes to fetch (default: tiny and base_plus)",
     )
     s.add_argument(
         "--detector",
@@ -566,11 +600,25 @@ def main(argv=None):
     )
 
     s = sub.add_parser("clips", help="cut videos into clips and split train/val")
-    s.add_argument("--per-video", type=int, default=6)
-    s.add_argument("--frames", type=int, default=16)
-    s.add_argument("--fps", type=float, default=6)
-    s.add_argument("--max-side", type=int, default=1280)
-    s.add_argument("--val-fraction", type=float, default=0.25)
+    s.add_argument(
+        "--per-video", type=int, default=6, help="clips cut from each video (default 6)"
+    )
+    s.add_argument("--frames", type=int, default=16, help="frames in a clip")
+    s.add_argument(
+        "--fps", type=float, default=6, help="frames a clip takes per second of video"
+    )
+    s.add_argument(
+        "--max-side",
+        type=int,
+        default=1280,
+        help="a frame whose longer side is above this many pixels is shrunk to it",
+    )
+    s.add_argument(
+        "--val-fraction",
+        type=float,
+        default=0.25,
+        help="share held out as val, for scoring (default 0.25)",
+    )
 
     for name, helptext in (
         ("import-coco", "import a COCO segmentation export"),
@@ -578,38 +626,66 @@ def main(argv=None):
     ):
         s = sub.add_parser(name, help=helptext)
         if name == "import-coco":
-            s.add_argument("json")
+            s.add_argument("json", help="the export's _annotations.coco.json")
             s.add_argument(
                 "--images",
                 default=None,
                 help="image folder (default: next to the json)",
             )
-            s.add_argument("--categories", nargs="*", default=None)
+            s.add_argument(
+                "--categories",
+                nargs="*",
+                default=None,
+                help="names of the categories to keep (default: all)",
+            )
         else:
-            s.add_argument("images")
-            s.add_argument("labels")
-            s.add_argument("--classes", nargs="*", type=int, default=None)
-        s.add_argument("--split", default="auto", choices=["auto", "train", "val"])
+            s.add_argument("images", help="the folder of images")
+            s.add_argument("labels", help="the folder of .txt files, one per image")
+            s.add_argument(
+                "--classes",
+                nargs="*",
+                type=int,
+                default=None,
+                help="numbers of the classes to keep (default: all)",
+            )
+        s.add_argument(
+            "--split",
+            default="auto",
+            choices=["auto", "train", "val"],
+            help="auto: whole source videos are held out as val (default)",
+        )
         s.add_argument(
             "--source",
             default=None,
             help="name for this batch of labels (default: folder name)",
         )
-        s.add_argument("--val-fraction", type=float, default=0.25)
+        s.add_argument(
+            "--val-fraction",
+            type=float,
+            default=0.25,
+            help="with --split auto: share held out for scoring (default 0.25)",
+        )
 
     s = sub.add_parser("train", help="fine-tune SAM 2.1")
     s.add_argument(
         "--run", default="grapes_v1", help="name of this run; the same name resumes it"
     )
-    s.add_argument("--steps", type=int, default=1500)
-    s.add_argument("--lr", type=float, default=5e-6)
+    s.add_argument("--steps", type=int, default=1500, help="training steps")
+    s.add_argument("--lr", type=float, default=5e-6, help="learning rate")
     s.add_argument(
         "--encoder",
         default="auto",
         choices=["auto", "no", "yes"],
-        help="train the image backbone too?",
+        help="train the image backbone too? yes needs a 40 GB GPU; auto decides by "
+        "the GPU's memory",
     )
-    s.add_argument("--amp", default="auto", choices=["auto", "bfloat16", "float16"])
+    s.add_argument(
+        "--amp",
+        default="auto",
+        choices=["auto", "bfloat16", "float16"],
+        help="number format of the training: auto picks bfloat16 where the GPU has "
+        "it, float16 on a T4 or V100",
+    )
     s.add_argument(
         "--init",
         default=None,
@@ -630,7 +706,7 @@ def main(argv=None):
         "weights in model/ and models/, "
         "detectors in runs/, SAM 3 / SAM 3.1 masks in predictions/)",
     )
-    s.add_argument("--split", default="val")
+    s.add_argument("--split", default="val", help="the clips to score on (val)")
     s.add_argument(
         "--fresh",
         action="store_true",
@@ -654,7 +730,9 @@ def main(argv=None):
         default=0,
         help="how much of it (default 0: to the end; 20 for a quick look)",
     )
-    s.add_argument("--fps", type=float, default=6)
+    s.add_argument(
+        "--fps", type=float, default=6, help="frames per second to run (default 6)"
+    )
     s.add_argument(
         "--overwrite",
         action="store_true",
@@ -679,8 +757,6 @@ def main(argv=None):
     s.add_argument(
         "--conf", type=float, default=0.25, help="keep boxes that score at least this"
     )
-    # old name of --detector
-    s.add_argument("--detector-weights-trained", default=None, help=argparse.SUPPRESS)
     s.add_argument(
         "--detector-imgsz",
         type=size,
@@ -699,7 +775,7 @@ def main(argv=None):
         help="a model finds nothing: what every detector sees in a video, at every "
         "input size",
     )
-    s.add_argument("video")
+    s.add_argument("video", help="the video to look at")
     s.add_argument(
         "--weights",
         nargs="+",
@@ -710,7 +786,11 @@ def main(argv=None):
     s.add_argument(
         "--text", default="grape cluster", help="what a YOLOE detector looks for"
     )
-    s.add_argument("--lineup", default=str(HERE / "configs" / "lineup.yaml"))
+    s.add_argument(
+        "--lineup",
+        default=str(HERE / "configs" / "lineup.yaml"),
+        help="the lineup file whose detectors are used (default: configs/lineup.yaml)",
+    )
     s.add_argument(
         "--frames", type=int, default=6, help="frames to look at, spread over the video"
     )
@@ -739,7 +819,11 @@ def main(argv=None):
     s.add_argument(
         "--text", default="grape cluster", help="what a YOLOE detector looks for"
     )
-    s.add_argument("--lineup", default=str(HERE / "configs" / "lineup.yaml"))
+    s.add_argument(
+        "--lineup",
+        default=str(HERE / "configs" / "lineup.yaml"),
+        help="the lineup file whose detectors are used (default: configs/lineup.yaml)",
+    )
     s.add_argument(
         "--conf",
         type=float,
@@ -752,7 +836,7 @@ def main(argv=None):
         default=4,
         help="the detector looks at every n-th frame, as in detector → SAM 2.1",
     )
-    s.add_argument("--split", default="val")
+    s.add_argument("--split", default="val", help="the clips to box (val)")
 
     s = sub.add_parser(
         "train-detector", help="train a YOLO-seg detector on the same labels"
@@ -763,18 +847,22 @@ def main(argv=None):
         help="starting weights: a bare Ultralytics name, or a file such as "
         "yolo26_pipeline/model/best.pt",
     )
-    s.add_argument("--epochs", type=int, default=100)
-    s.add_argument("--imgsz", type=int, default=1280)
+    s.add_argument("--epochs", type=int, default=100, help="training epochs")
+    s.add_argument("--imgsz", type=int, default=1280, help="training image size")
     s.add_argument(
         "--batch", type=int, default=16, help="lower it if the GPU runs out of memory"
     )
-    s.add_argument("--name", default="yolo_detector")
+    s.add_argument(
+        "--name",
+        default="yolo_detector",
+        help="name of the run: its folder is runs/<name>/ in the project",
+    )
 
     s = sub.add_parser(
         "approve",
         help="mark clips as checked (e.g. imported box → SAM masks you trust)",
     )
-    s.add_argument("clips", nargs="*")
+    s.add_argument("clips", nargs="*", help="names of the clips to mark done")
     s.add_argument(
         "--all-drafts", action="store_true", help="every clip that is still a draft"
     )
@@ -782,7 +870,9 @@ def main(argv=None):
     s = sub.add_parser(
         "export-yolo", help="write the labels as a YOLO segmentation dataset"
     )
-    s.add_argument("--every", type=int, default=2)
+    s.add_argument(
+        "--every", type=int, default=2, help="use every n-th frame of a clip"
+    )
 
     a = p.parse_args(argv)
     F = load(a)

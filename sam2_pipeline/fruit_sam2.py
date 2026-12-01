@@ -80,6 +80,7 @@ def sh(cmd, check=True, quiet=True):
 
 
 def _missing(*mods):
+    """The modules of the list that are not installed."""
     import importlib.util
 
     return [m for m in mods if importlib.util.find_spec(m) is None]
@@ -173,6 +174,7 @@ else:
 
 
 def _in_notebook():
+    """True in Jupyter or Colab, False in a terminal or a batch job."""
     try:
         # Jupyter / Colab
         return get_ipython().__class__.__name__ in (
@@ -185,6 +187,9 @@ def _in_notebook():
 
 # --- Project folder -------------------------------------------------------------------
 def _safe(name):
+    """A name as it can go into a file name: letters, digits, _ and -, with _ in place
+    of everything else.
+    """
     return re.sub(r"[^A-Za-z0-9_-]+", "_", str(name)).strip("_")
 
 
@@ -216,13 +221,7 @@ def _repo_dir():
     """The team repository (the folder that holds sam2_pipeline/ and data/), when this
     file is inside it. None for a copy of the file somewhere else.
     """
-    starts = (
-        [Path(globals()["__file__"]).resolve().parent]
-        if "__file__" in globals()
-        else []
-    )
-    starts.append(Path.cwd())
-    for start in starts:
+    for start in (Path(__file__).resolve().parent, Path.cwd()):
         for d in (start, *start.parents):
             if (d / "sam2_pipeline" / "fruit.py").exists():
                 return d
@@ -294,6 +293,10 @@ def notebook_project(
 
 
 def _davis_palette():
+    """The 256 colours of DAVIS label files, one per object number, so that a label PNG
+    opens as a readable picture in any viewer. The colour of number i is made from the
+    bits of i.
+    """
     pal = np.zeros((256, 3), np.uint8)
     for i in range(256):
         c = i
@@ -364,21 +367,26 @@ class Clip:
 
     @property
     def dir(self):
+        """The folder with the clip's frames."""
         return (Path(self.root) if self.root else IMG) / self.name
 
     @functools.cached_property
     def frames(self):
+        """The frame files, in order."""
         return sorted(self.dir.glob("*.jpg"))  # listed once per Clip object
 
     def __len__(self):
+        """The number of frames."""
         return len(self.frames)
 
     @functools.cached_property
     def hw(self):
+        """(height, width) of a frame."""
         w, h = Image.open(self.frames[0]).size
         return h, w
 
     def image(self, i):
+        """Frame i as an RGB array [H, W, 3]."""
         return np.asarray(Image.open(self.frames[i]).convert("RGB"))
 
     def labels(self, root=None):
@@ -431,10 +439,14 @@ def _meta_lock():
 
 
 def _load_meta():
+    """clips.json as a dict: clip name → its split, its source video, draft or done, who
+    labels it. Empty when there is no file yet.
+    """
     return json.loads(_META.read_text()) if _META.exists() else {}
 
 
 def _save_meta(m):
+    """Write clips.json, in one move."""
     tmp = _META.with_name(f"{_META.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(m, indent=1))
     os.replace(tmp, _META)  # a reader never sees a half-written file
@@ -1130,6 +1142,9 @@ def free_models():
 
 
 def _amp():
+    """What SAM 2.1 runs inside: bfloat16 on a GPU, as in Meta's own code; nothing
+    special on the CPU.
+    """
     return (
         torch.autocast("cuda", dtype=torch.bfloat16)
         if DEVICE == "cuda"
@@ -1155,6 +1170,7 @@ class Sam2Session:
             self.state = predictor.init_state(video_path=str(clip.dir))
 
     def _apply(self, pr):
+        """Hand one prompt to SAM 2.1: a mask, or a box, clicks, or both."""
         if pr.get("mask") is not None:
             self.p.add_new_mask(
                 self.state,
@@ -1286,11 +1302,15 @@ def _me():
 
 
 def _load_prompts(clip):
+    """The boxes and clicks a clip was labelled with (prompts/<clip>.json); [] when it
+    has none.
+    """
     f = PROMPTS / f"{clip}.json"
     return json.loads(f.read_text()) if f.exists() else []
 
 
 def _save_prompts(clip, prompts):
+    """Write a clip's boxes and clicks to prompts/<clip>.json."""
     PROMPTS.mkdir(exist_ok=True)
     (PROMPTS / f"{clip}.json").write_text(json.dumps(prompts))
 
@@ -1324,6 +1344,7 @@ class ClipLabels:
 
     @property
     def sess(self):
+        """The clip's SAM 2.1 session, made the first time a change needs it."""
         if self._sess is None:
             self._sess = Sam2Session(
                 load_sam2(self._model[0], self._model[1]), self.clip
@@ -1331,9 +1352,11 @@ class ClipLabels:
         return self._sess
 
     def objects(self):
+        """The object numbers the labels hold."""
         return sorted(set(np.unique(self.ids).tolist()) - {0})
 
     def _snapshot(self):
+        """Remember the labels as they are, for undo. The last 20 changes are kept."""
         self._undo = (
             self._undo
             + [
@@ -1346,11 +1369,13 @@ class ClipLabels:
         )[-20:]
 
     def _erase(self, obj):
+        """Take an object out of every frame."""
         m = self.ids == obj
         self.ids[m] = 0
         self.best[m] = 0
 
     def _retrack(self, obj):
+        """Draw an object again on every frame from its boxes and clicks, and save."""
         self._erase(obj)
         mine = [p for p in self.prompts if p["obj"] == obj]
         if mine:
@@ -1358,6 +1383,9 @@ class ClipLabels:
         self.save()
 
     def _clean_box(self, box):
+        """The box inside the frame, with its corners in order. A box under 4 px is an
+        error: it was a slip of the mouse.
+        """
         x0, y0, x1, y1 = [float(v) for v in box]
         x0, x1 = sorted((min(max(x0, 0), self.W - 1), min(max(x1, 0), self.W - 1)))
         y0, y1 = sorted((min(max(y0, 0), self.H - 1), min(max(y1, 0), self.H - 1)))
@@ -1440,12 +1468,14 @@ class ClipLabels:
         self._retrack(obj)
 
     def delete(self, obj):
+        """Remove an object from the clip, with its boxes and clicks."""
         self._snapshot()
         self._erase(obj)
         self.prompts = [p for p in self.prompts if p["obj"] != obj]
         self.save()
 
     def undo(self):
+        """Take back the last change. False when there is none to take back."""
         if not self._undo:
             return False
         ids, best, self.prompts = self._undo.pop()
@@ -1654,6 +1684,7 @@ class LabelEditor(ClipLabels):
         self.refresh()
 
     def refresh(self, note=""):
+        """Show the frame the slider is on and the status line, ending in `note`."""
         t = self.slider.value
         img, self._scale = self.render(t, self.selected)
         ok, buf = cv2.imencode(
@@ -1671,6 +1702,7 @@ class LabelEditor(ClipLabels):
         )
 
     def _approve(self):
+        """Mark the clip done and bring the clip menu up to date."""
         self.save(done=True)
         if self._on_status:
             self._on_status()
@@ -1684,6 +1716,9 @@ class LabelEditor(ClipLabels):
             torch.cuda.empty_cache()
 
     def _arm_rebox(self, b=None):
+        """Re-box selected was pressed: the next box drawn replaces the selected
+        object's box on this frame.
+        """
         self._rebox = bool(self.selected)
         self.refresh(
             note=f"now drag the correct box for <b>#{self.selected}</b> on this frame"
@@ -1705,6 +1740,10 @@ class LabelEditor(ClipLabels):
             )
 
     def _on_event(self, change):
+        """A gesture on the picture. A dragged box adds an object, or re-boxes the
+        selected one after Re-box selected; a click selects an object, or adds to or
+        removes from the selected one.
+        """
         ev = change["new"]
         if not ev:
             return
@@ -1771,6 +1810,9 @@ def label(clip=None, size=None, ckpt=None):
         clip = (free or open_ or names)[0]
 
     def menu():
+        """The lines of the clip menu: each clip with its state, its split and, when a
+        teammate is on it, their name.
+        """
         t, meta, me = clips_table().set_index("clip"), _load_meta(), _me()
         mark = {"done": "✅ done ", "draft": "✏️ draft", "none": "⬜ to do"}
 
@@ -1796,6 +1838,7 @@ def label(clip=None, size=None, ckpt=None):
     box, current = widgets.VBox([pick, widgets.HTML("loading…")]), [None]
 
     def refresh_menu():
+        """Write the menu again, without opening a clip."""
         pick.unobserve(open_clip, names="value")
         keep = pick.value
         pick.options = menu()
@@ -1803,6 +1846,7 @@ def label(clip=None, size=None, ckpt=None):
         pick.observe(open_clip, names="value")
 
     def open_clip(change=None):
+        """Close the clip that is open and open the one the menu shows."""
         if current[0] is not None:
             current[0].close()
         refresh_menu()
@@ -1828,6 +1872,9 @@ def draft_labels(model, clips=None, overwrite=False):
     ]
 
     def on_disk(clip):
+        """The clip's label files with the time each was last written; None while one of
+        them is being written.
+        """
         try:
             files = (ANN / clip.name).glob("*.png")
             return sorted((f.name, f.stat().st_mtime_ns) for f in files)
@@ -1944,6 +1991,9 @@ def _add_image_clip(name, img, ids, split, source, max_side, boxes=()):
 
 
 def _finish_import(source, made, split, drafted, extra=""):
+    """The last lines of an import: the split when it was drawn here, how many images
+    came in, and what to do with the drafts.
+    """
     if split == "auto":
         print("split:", split_clips(VAL_FRACTION))
     print(
@@ -2528,6 +2578,9 @@ class UltralyticsModel(Model):
 
     @property
     def model(self):
+        """The loaded Ultralytics model. The first use loads the weights and prints what
+        they are.
+        """
         if self._m is None:
             ul = _ultralytics(text=bool(self.text))
             # hides the download progress bars
@@ -2548,7 +2601,7 @@ class UltralyticsModel(Model):
         return self._m
 
     def prepare(self):
-        self.model
+        self.model  # reading it loads the weights
 
     def _tracker_file(self):
         """ByteTrack only starts a track above its own score bar (0.25 by default),
@@ -2574,6 +2627,10 @@ class UltralyticsModel(Model):
         return str(f)
 
     def _unpack(self, r, hw):
+        """One Ultralytics result as arrays: boxes, scores, masks at the frame's size,
+        and the tracker's ids (None when it gave none). Weights that only draw boxes get
+        the filled box as the mask.
+        """
         n = 0 if r.boxes is None else len(r.boxes)
         boxes = r.boxes.xyxy.cpu().numpy() if n else np.zeros((0, 4), np.float32)
         scores = r.boxes.conf.cpu().numpy() if n else np.zeros(0, np.float32)
@@ -2679,6 +2736,9 @@ class UltralyticsModel(Model):
         return self._unpack(r, img.shape[:2])[:3]
 
     def predict(self, clip, prompts=None):
+        """The model on every frame of the clip with its tracker: [T, H, W] object ids,
+        numbered 1, 2, 3 … in the order the tracker's ids first appear.
+        """
         T = len(clip)
         H, W = clip.hw
         out, remap, tracker, size = (
@@ -2706,6 +2766,9 @@ class UltralyticsModel(Model):
 
 
 def _same_box(a, b, iou_thr):
+    """Two boxes [x0, y0, x1, y1] are one cluster: overlap of at least iou_thr, or the
+    smaller box mostly inside the other.
+    """
     ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
     iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
     inter = ix * iy
@@ -2832,6 +2895,7 @@ class FromFolder(Model):
         self.folder, self.tracks = Path(folder), tracks
 
     def predict(self, clip, prompts=None):
+        """The masks the other program wrote for this clip."""
         lab = clip.labels(root=self.folder)
         if lab is None:
             raise FileNotFoundError(
@@ -2839,87 +2903,6 @@ class FromFolder(Model):
                 "frames"
             )
         return lab
-
-
-class SAM3Text(Model):
-    """SAM 3.1 (or SAM 3) with a text prompt, through Meta's `sam3` package.
-
-    Needs that package installed and the gated Hugging Face weights. The sam3_1_pipeline
-    and sam3_pipeline folders run these models in their own environments and write
-    predictions/<name>/ with a recipe.json instead, which `evaluate` scores as folders.
-    """
-
-    tracks = True
-
-    def __init__(
-        self,
-        text=None,
-        version="sam3.1",
-        max_num_objects=64,
-        checkpoint=None,
-        **builder_args,
-    ):
-        self.text, self._p = text or OBJECT_NAME, None
-        self.version, self.max_num_objects, self.checkpoint, self.builder_args = (
-            version,
-            max_num_objects,
-            checkpoint,
-            builder_args,
-        )
-
-    def prepare(self):
-        if self._p is None:
-            import sam3.model_builder as mb
-
-            args = dict(self.builder_args)
-            if self.checkpoint:
-                args["checkpoint_path"] = str(self.checkpoint)
-            # SAM 3.1 (March 2026): Object Multiplex, many objects per clip
-            if self.version == "sam3.1":
-                self._p = mb.build_sam3_multiplex_video_predictor(
-                    max_num_objects=self.max_num_objects, **args
-                )
-            else:  # the original SAM 3 (November 2025)
-                self._p = mb.build_sam3_video_predictor(**args)
-
-    def predict(self, clip, prompts=None):
-        self.prepare()
-        T = len(clip)
-        H, W = clip.hw
-        out = np.zeros((T, H, W), np.uint16)
-        sid = self._p.handle_request(
-            dict(type="start_session", resource_path=str(clip.dir))
-        )["session_id"]
-        try:
-            self._p.handle_request(
-                dict(type="add_prompt", session_id=sid, frame_index=0, text=self.text)
-            )
-            for resp in self._p.handle_stream_request(
-                dict(
-                    type="propagate_in_video",
-                    session_id=sid,
-                    propagation_direction="forward",
-                )
-            ):
-                o = resp["outputs"]
-                for k, m in zip(
-                    np.asarray(o["out_obj_ids"]).tolist(),
-                    np.asarray(o["out_binary_masks"]),
-                ):
-                    m = np.asarray(m, bool)
-                    if m.shape != (H, W):
-                        m = (
-                            cv2.resize(
-                                m.astype(np.uint8),
-                                (W, H),
-                                interpolation=cv2.INTER_NEAREST,
-                            )
-                            > 0
-                        )
-                    out[resp["frame_index"]][m] = int(k) + 1
-        finally:
-            self._p.handle_request(dict(type="close_session", session_id=sid))
-        return out
 
 
 # ---- describing models in plain data (used by the HPCC jobs and the lineup files) ----
@@ -2945,10 +2928,8 @@ def build_model(spec):
         {type: ultralytics, weights: yoloe-26m-seg.pt, text: grape cluster}
     a detector finds, SAM 2.1 follows:
         {type: detect_then_sam2, detector: {...}, checkpoint: models/x.pt}
-    masks written by any other program:
+    masks written by any other program, which is how SAM 3 and SAM 3.1 are scored:
         {type: folder, path: predictions/sam3_1_text, tracks: true}
-    SAM 3.1 in this environment (gated weights):
-        {type: sam3, text: grape cluster}
     your own Model subclass:
         {type: python, class: my_models.py:MyModel, args: {...}}
     """
@@ -2971,8 +2952,6 @@ def build_model(spec):
         return FromFolder(
             _project_path(spec["path"]), tracks=bool(spec.get("tracks", False))
         )
-    if kind == "sam3":
-        return SAM3Text(checkpoint=ckpt, **spec)
     if kind == "python":
         target, args = spec.pop("class"), spec.pop("args", {}) or {}
         mod_name, cls_name = target.rsplit(":", 1)
@@ -3002,7 +2981,7 @@ def build_model(spec):
         return getattr(mod, cls_name)(**args)
     raise ValueError(
         f"unknown model type '{kind}' (sam2, ultralytics, detect_then_sam2, folder, "
-        "sam3, python)"
+        "python)"
     )
 
 
@@ -3017,8 +2996,6 @@ def _needed_files(model):
         files += _needed_files(model.detector)
     if getattr(model, "ckpt", None):
         files.append(model.ckpt)
-    if getattr(model, "checkpoint", None):  # SAM3Text
-        files.append(model.checkpoint)
     if isinstance(model, FromFolder):
         files.append(model.folder)
     return [str(f) for f in files]
@@ -3308,6 +3285,10 @@ _LADDER = [
 
 
 def _auto_train_plan(encoder="auto"):
+    """What this GPU can train: (keep the image backbone as it is?, the rung of _LADDER
+    to start on). With encoder="auto" the backbone is trained from 38 GB of GPU memory
+    up. A GPU under 20 GB, or the CPU, starts lower on the ladder.
+    """
     if encoder == "yes":
         freeze = False
     elif encoder == "no":
@@ -3578,6 +3559,9 @@ def finetune(
         rung += 1
 
     def plan_at(rung, amp_dtype):
+        """The training recipe for one rung of _LADDER: fewer frames and objects per
+        training sample need less GPU memory.
+        """
         frames, objects = _LADDER[rung]
         return write_train_config(
             run,
@@ -3594,6 +3578,7 @@ def finetune(
         )
 
     def start_over():
+        """Remove what an earlier attempt under this run name left behind."""
         for sub in ("checkpoints", "logs", "tensorboard"):
             shutil.rmtree(run_dir / sub, ignore_errors=True)
 
@@ -3909,6 +3894,9 @@ def run_on_video(
     tracks, per_frame, state = {}, [], dict(last=None, next_id=1)
 
     def overlays():
+        """The video stretch by stretch: run the model on each, give its objects their
+        ids for the whole video, and yield every frame with the clusters drawn in.
+        """
         start = 0
         while True:
             stop = min(start + chunk, n)
