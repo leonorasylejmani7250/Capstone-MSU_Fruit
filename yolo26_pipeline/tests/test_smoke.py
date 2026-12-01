@@ -1,6 +1,6 @@
-"""No-GPU checks: the folders this pipeline points at exist,
-the video renderer works, the dataset build works, a weights
-file is described and the input size is chosen as documented.
+"""Checks that need no GPU: the folders this pipeline points at exist, the video
+renderer works, the dataset build works, a weights file is described, and the input size
+is chosen as documented.
 
 Run from the pipeline folder:
 
@@ -9,6 +9,7 @@ Run from the pipeline folder:
 
 from __future__ import annotations
 
+import importlib
 import sys
 import tempfile
 import types
@@ -18,22 +19,22 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+# The scripts are imported by name once their folders are on the path: the pipeline
+# folder, and the dataset's folder, where prepare_wgisd.py lives.
 HERE = Path(__file__).resolve().parents[1]  # the pipeline folder
 sys.path.insert(0, str(HERE))
-import pipeline  # noqa: E402
-
-# prepare_wgisd.py lives with the dataset
+pipeline = importlib.import_module("pipeline")
 sys.path.insert(0, str(pipeline.DATA / "wgisd_yolo"))
 
-if "ultralytics" not in sys.modules:  # the renderer does not need the model itself
-    try:
-        import ultralytics  # noqa: F401
-    except ImportError:
-        sys.modules["ultralytics"] = types.SimpleNamespace(YOLO=object)
+# The renderer does not need the model itself: without Ultralytics a stand-in will do.
+try:
+    importlib.import_module("ultralytics")
+except ImportError:
+    sys.modules["ultralytics"] = types.SimpleNamespace(YOLO=object)
 
-from prepare_wgisd import convert  # noqa: E402
-
-from video import clusters, pick, render  # noqa: E402
+convert = importlib.import_module("prepare_wgisd").convert
+video = importlib.import_module("video")
+clusters, pick, render = video.clusters, video.pick, video.render
 
 
 class FakeTensor:

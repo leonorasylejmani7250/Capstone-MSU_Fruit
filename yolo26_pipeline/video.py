@@ -49,6 +49,23 @@ def color_for_id(identifier: int) -> tuple[int, int, int]:
     return palette[int(identifier) % len(palette)]
 
 
+def outlined_text(image: np.ndarray, text: str, corner: tuple[int, int], color) -> None:
+    """Write text in a colour with a black edge, so that it reads on any background.
+    `corner` is the lower left corner of the text.
+    """
+    for ink, thickness in (((0, 0, 0), 4), (color, 2)):
+        cv2.putText(
+            image,
+            text,
+            corner,
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.55,
+            ink,
+            thickness,
+            cv2.LINE_AA,
+        )
+
+
 def clusters(seen: dict[int, int], min_frames: int) -> int:
     """The count so far: ids that have been followed for at least `min_frames`
     frames.
@@ -87,19 +104,19 @@ def render(
         polygons = result.masks.xy if result.masks is not None else []
         n = len(xyxy)
         track_now = min(len(ids), n)
+        # a box without a tracker id is drawn in the colour of its place in the frame
+        idents = [int(ids[i]) if i < len(ids) else None for i in range(n)]
+        colors = [color_for_id(k if k is not None else i) for i, k in enumerate(idents)]
         overlay = out.copy()
-        for i, (bb, conf) in enumerate(zip(xyxy, confidences)):
-            ident = int(ids[i]) if i < len(ids) else None
-            color = color_for_id(ident if ident is not None else i)
+        for i in range(n):
             if i < len(polygons) and len(polygons[i]) >= 3:
                 pts = np.asarray(polygons[i], dtype=np.int32)
-                cv2.fillPoly(overlay, [pts], color)
+                cv2.fillPoly(overlay, [pts], colors[i])
         out = cv2.addWeighted(overlay, 0.32, out, 0.68, 0)
         for i, (bb, conf) in enumerate(zip(xyxy, confidences)):
-            ident = int(ids[i]) if i < len(ids) else None
+            ident, color = idents[i], colors[i]
             if ident is not None:
                 seen[ident] = seen.get(ident, 0) + 1
-            color = color_for_id(ident if ident is not None else i)
             x1, y1, x2, y2 = map(int, bb)
             x1, x2 = max(0, x1), min(w - 1, x2)
             y1, y2 = max(0, y1), min(h - 1, y2)
@@ -108,52 +125,13 @@ def render(
                 cv2.polylines(
                     out, [np.asarray(polygons[i], dtype=np.int32)], True, color, 2
                 )
-            # Object ID on upper left; confidence on upper right of each box.
+            # the id above the box's left corner, the confidence above its right one
             text_id = f"ID {ident}" if ident is not None else "Grape"
             text_conf = f"{conf * 100:.0f}%"
             ty = max(19, y1 - 7)
-            cv2.putText(
-                out,
-                text_id,
-                (x1, ty),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.55,
-                (0, 0, 0),
-                4,
-                cv2.LINE_AA,
-            )
-            cv2.putText(
-                out,
-                text_id,
-                (x1, ty),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.55,
-                color,
-                2,
-                cv2.LINE_AA,
-            )
+            outlined_text(out, text_id, (x1, ty), color)
             tw = cv2.getTextSize(text_conf, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)[0][0]
-            conf_x = max(0, x2 - tw)
-            cv2.putText(
-                out,
-                text_conf,
-                (conf_x, ty),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.55,
-                (0, 0, 0),
-                4,
-                cv2.LINE_AA,
-            )
-            cv2.putText(
-                out,
-                text_conf,
-                (conf_x, ty),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.55,
-                color,
-                2,
-                cv2.LINE_AA,
-            )
+            outlined_text(out, text_conf, (max(0, x2 - tw), ty), color)
 
     lines = [
         f"Grapes visible: {n}",
@@ -199,18 +177,16 @@ def render(
 
 
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".mts", ".webm"}
-# a file written this recently may still be syncing
-# from SharePoint: skipped until the next run
+# a file written this recently may still be syncing from SharePoint: it is skipped until
+# the next run
 SETTLE_MINUTES = 2
 
 
 def find_videos(folder: Path) -> list[Path]:
-    """Every video under the folder, any depth, in path order;
-    hidden and partial files and files still being written are
-    skipped (a SharePoint sync can land here as it is).
+    """Every video under the folder, at any depth, in the order of their paths. Hidden
+    files, partial files and files still being written are skipped: a SharePoint sync
+    can be writing into the folder while this runs.
     """
-    import time
-
     found, now = [], time.time()
     for f in sorted(folder.rglob("*")):
         rel = f.relative_to(folder)
@@ -231,18 +207,7 @@ def find_videos(folder: Path) -> list[Path]:
 
 
 # the input sizes --imgsz auto tries
-SIZES = (
-    256,
-    384,
-    512,
-    768,
-    1024,
-    1280,
-    1536,
-    1920,
-    2560,
-    3840,
-)
+SIZES = (256, 384, 512, 768, 1024, 1280, 1536, 1920, 2560, 3840)
 SURE = 0.25  # a box the model is sure of scores at least this
 
 
@@ -267,10 +232,10 @@ def sample_frames(
 def sweep(model, frames: list[np.ndarray], conf: float, device) -> list[dict]:
     """The model on the frames at every input size up to their own.
 
-    One row per size: boxes per frame at `conf`, the top score, and
-    `sure`, the summed scores of the boxes that score SURE or more.
-    Only the 60 most confident boxes of a frame are looked at: every
-    box costs a full-size mask, and a weak model makes hundreds.
+    One row per size: boxes per frame at `conf`, the top score, and `sure`, the summed
+    scores of the boxes that score SURE or more. Only the 60 most confident boxes of a
+    frame are looked at: every box costs a full-size mask, and a weak model makes
+    hundreds.
     """
     full = int(np.ceil(max(max(f.shape[:2]) for f in frames) / 32) * 32)
     rows = []
@@ -300,10 +265,8 @@ def sweep(model, frames: list[np.ndarray], conf: float, device) -> list[dict]:
 
 
 def pick(rows: list[dict], fallback: int) -> int:
-    """The size at which the model is most sure.
-
-    Sure of nothing at any size: the size with the
-    top score. Not one box at any size: `fallback`.
+    """The size at which the model is most sure. Sure of nothing at any size: the size
+    with the top score. Not one box at any size: `fallback`.
     """
     best = max(rows, key=lambda r: (r["sure"], r["top_score"]))
     return best["imgsz"] if best["top_score"] > 0 else fallback
@@ -324,8 +287,8 @@ COUNTS = DATA / "results" / "cluster_counts.csv"
 
 
 def video_key(video: Path) -> str:
-    """How a video is named in the count table: its
-    path under ../data/videos/, else its file name.
+    """How a video is named in the count table: its path under ../data/videos/, else
+    its file name.
     """
     videos = (DATA / "videos").resolve()
     return (
@@ -366,8 +329,8 @@ def counted(model: str) -> set[str]:
 
 
 def process(video: Path, model, args, output: Path) -> None:
-    """One video → annotated video at `output`, a
-    per-frame CSV next to it, and with ids the total.
+    """One video → the annotated video at `output`, a per-frame CSV next to it and, in
+    track mode, the total.
     """
     output.parent.mkdir(parents=True, exist_ok=True)
     cap = cv2.VideoCapture(str(video))
@@ -396,11 +359,11 @@ def process(video: Path, model, args, output: Path) -> None:
     size = args.imgsz
     if size == "auto":
         frames = sample_frames(video, args.start_sec, args.max_frames)
-        # an unreadable video has no frames
+        # an unreadable video has no frames; the size is then the one the model was
+        # trained at
         rows = sweep(model, frames, args.conf, device) if frames else []
-        size = (
-            pick(rows, args.trained_size or 768) if rows else args.trained_size or 768
-        )
+        fallback = args.trained_size or 768
+        size = pick(rows, fallback) if rows else fallback
         print("imgsz  boxes per frame  top score")
         for r in rows:
             print(
