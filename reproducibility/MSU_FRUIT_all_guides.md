@@ -1,5 +1,5 @@
 # MSU FRUIT: HPCC instructions, labelling guide and pipeline guide
-The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `960707a`) as one file, in this order:
+The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `837a253`) as one file, in this order:
 
 1. [HPCC instructions](#hpcc-instructions): the whole workflow on the MSU HPCC, from logging in to the cluster counts
 2. [Labelling guide](#labelling-guide)
@@ -145,7 +145,7 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/count_rows.sh
 ```
 
-It submits the batch jobs, prints one line per job and returns at once: one job per pipeline, each with 4 hours, and one that writes the table when they have ended.
+It submits the batch jobs, prints one line per job and returns at once: one job per pipeline, each with 4 hours, and one that writes the table when they have ended. The SAM 3.1 job asks for an H200, because on a video that model needs more GPU memory than an A100 has.
 
 One folder under `data/videos`, or one video:
 
@@ -847,8 +847,10 @@ Every video of a folder, as a batch job (videos that have a total are skipped):
 
 ```bash
 cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
-sbatch --time=04:00:00 hpcc/run.sb run.py video ../data/videos/2026/Grape--DJIOsmo
+sbatch --gpus=h200:1 --time=04:00:00 hpcc/run.sb run.py video ../data/videos/2026/Grape--DJIOsmo
 ```
+
+The job asks for an H200: on a video the model used up to 72 GB of GPU memory on our rows, more than an A100 (40 GB) has.
 
 #### 2. Score the released model on our labelled clips
 
