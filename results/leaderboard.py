@@ -16,8 +16,8 @@ A line's name says what the model is. These are the shapes the table uses
 
 A training round is the run name given to hpcc/run_all.sh, such as grapes_v2. A detector
 trained in that round is named after its model and the round, such as yolo26_grapes_v2.
-The figures and the tables show the latest round next to the one before it; rounds are
-put in the order of their names (grapes_v9 before grapes_v10).
+The figures and the tables show the latest three rounds side by side; rounds are put in
+the order of their names (grapes_v9 before grapes_v10).
 
 A name of another shape is kept as it is and counts as a model that was not trained on
 our clips. Both scripts print such names when they run.
@@ -32,6 +32,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ARROW = " → "
+# How many training rounds the figures and the tables show side by side.
+SHOWN = 3
 # "fine-tuned on our clips (grapes_v2)", "fine-tuned (grapes_v2)" and "(grapes_v2,
 # shipped)" all name the run grapes_v2.
 TRAINED = re.compile(r"fine-tuned(?: on our clips)? \((\w+)(?:, [^)]*)?\)")
@@ -256,8 +258,8 @@ def read(path: Path) -> tuple[list[dict], list[str]]:
 
 
 class Rounds:
-    """The training rounds of the table, and the two the page shows: the latest one and
-    the one before it, or the ones named with --rounds.
+    """The training rounds of the table, and the ones the page shows: the latest three,
+    or the ones named with --rounds.
     """
 
     def __init__(self, rows: list[dict], chosen: list[str] | None = None):
@@ -266,12 +268,14 @@ class Rounds:
         if chosen:
             by_short = {short(run): run for run in self.found}
             chosen = [by_short.get(run, run) for run in chosen]
-            if len(chosen) > 2 or len(set(chosen)) < len(chosen) or set(chosen) - found:
+            twice = len(set(chosen)) < len(chosen)
+            if len(chosen) > SHOWN or twice or set(chosen) - found:
                 raise SystemExit(
-                    "--rounds takes one or two of the table's rounds, the earlier one "
-                    f"first. The table has: {', '.join(self.found) or 'none'}"
+                    f"--rounds takes one to {SHOWN} of the table's rounds, the "
+                    "earliest first. The table has: "
+                    f"{', '.join(self.found) or 'none'}"
                 )
-        self.shown = list(chosen) if chosen else self.found[-2:]
+        self.shown = list(chosen) if chosen else self.found[-SHOWN:]
 
     @property
     def left_out(self) -> list[str]:
@@ -301,8 +305,8 @@ def arguments(parser) -> None:
         "--rounds",
         nargs="+",
         metavar="ROUND",
-        help="the one or two training rounds to show, the earlier one first, such as "
-        "grapes_v1 grapes_v3 (default: the latest two in the table)",
+        help=f"the one to {SHOWN} training rounds to show, the earliest first, such "
+        f"as grapes_v1 grapes_v3 (default: the latest {SHOWN} in the table)",
     )
 
 
@@ -314,8 +318,8 @@ def load(path: Path, chosen: list[str] | None = None) -> tuple[list[dict], Round
         print("rounds shown:", ", ".join(rounds.shown))
     if rounds.left_out:
         print(
-            f"rounds left out: {', '.join(rounds.left_out)} (--rounds names the one or "
-            "two to show)"
+            f"rounds left out: {', '.join(rounds.left_out)} (--rounds names the ones "
+            "to show)"
         )
     for name in unknown:
         print(f"a name of another shape, kept as it is and without a round: {name}")
@@ -339,20 +343,26 @@ def ranked(rows: list[dict]) -> list[dict]:
     return sorted(keep, key=lambda row: -row["F1"])
 
 
-def across_rounds(models: list[dict], rounds: Rounds) -> dict[str, list[dict]]:
-    """The models trained in both rounds shown: name → its two lines, the earlier round
-    first. The best of the later round comes first.
+def across_rounds(models: list[dict], rounds: Rounds) -> dict[str, list]:
+    """The models trained in two or more of the rounds shown: name → its line in each
+    round shown, the earliest round first, None for a round the model was not trained
+    in. The model whose latest round is the best comes first.
     """
     groups: dict[str, dict[str, dict]] = {}
     for m in models:
-        if m["run"] and m["group"]:
+        if m["run"] in rounds.shown and m["group"]:
             groups.setdefault(m["group"], {})[m["run"]] = m
-    both = {
-        name: [group[run] for run in rounds.shown]
+    several = {
+        name: [group.get(run) for run in rounds.shown]
         for name, group in groups.items()
-        if len(rounds.shown) == 2 and set(group) == set(rounds.shown)
+        if len(group) > 1
     }
-    return dict(sorted(both.items(), key=lambda item: -item[1][-1]["F1"]))
+    return dict(sorted(several.items(), key=lambda item: -latest(item[1])["F1"]))
+
+
+def latest(lines: list) -> dict:
+    """A model's line in the latest round it has one for."""
+    return [line for line in lines if line][-1]
 
 
 OWN_PROMPT = "No detector"

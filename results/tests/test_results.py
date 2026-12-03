@@ -32,12 +32,14 @@ KEPT = HERE / "tests" / "leaderboard_grapes_v2.csv"
 SAM3 = "SAM 3 · text 'grape cluster' → fine-tuned on our clips (grapes_v2)"
 
 
-def later_round(lines: list[dict]) -> list[dict]:
-    """The table with every grapes_v2 line once more as grapes_v10, three points up."""
+def later_round(lines: list[dict], name: str = "grapes_v10") -> list[dict]:
+    """The table with every grapes_v2 line once more as a later round, three points
+    up.
+    """
     more = []
     for line in lines:
         if "grapes_v2" in line["model"]:
-            new = dict(line, model=line["model"].replace("grapes_v2", "grapes_v10"))
+            new = dict(line, model=line["model"].replace("grapes_v2", name))
             for score in ("F1", "J&F", "J", "F"):
                 if new[score]:
                     new[score] = str(min(float(new[score]) + 3, 99.0))
@@ -131,21 +133,28 @@ class RoundsShown(unittest.TestCase):
     def rounds(self, runs: list[str], chosen=None):
         return lb.Rounds([dict(runs=(run,)) for run in runs], chosen)
 
-    def test_the_latest_two_by_name(self):
+    def test_the_latest_three_by_name(self):
         runs = ["grapes_v10", "grapes_v2", "grapes_v9", "grapes_v1"]
         rounds = self.rounds(runs)
-        self.assertEqual(rounds.shown, ["grapes_v9", "grapes_v10"])
-        self.assertEqual(rounds.left_out, ["grapes_v1", "grapes_v2"])
+        self.assertEqual(rounds.shown, ["grapes_v2", "grapes_v9", "grapes_v10"])
+        self.assertEqual(rounds.left_out, ["grapes_v1"])
+        self.assertEqual(self.rounds(runs[:2]).shown, ["grapes_v2", "grapes_v10"])
 
     def test_the_rounds_named_on_the_command_line(self):
-        runs = ["grapes_v1", "grapes_v2", "grapes_v3"]
+        runs = ["grapes_v1", "grapes_v2", "grapes_v3", "grapes_v4"]
         self.assertEqual(
             self.rounds(runs, ["v1", "grapes_v3"]).shown, ["grapes_v1", "grapes_v3"]
         )
+        self.assertEqual(
+            self.rounds(runs, ["v1", "v2", "v4"]).shown,
+            ["grapes_v1", "grapes_v2", "grapes_v4"],
+        )
         with self.assertRaises(SystemExit):
-            self.rounds(runs, ["grapes_v4"])
+            self.rounds(runs, ["grapes_v5"])
         with self.assertRaises(SystemExit):
-            self.rounds(runs, ["v1", "v2", "v3"])
+            self.rounds(runs, ["v1", "v2", "v3", "v4"])
+        with self.assertRaises(SystemExit):
+            self.rounds(runs, ["v1", "v1"])
 
     def test_lines_of_other_rounds_are_left_out(self):
         rows, _ = lb.read(KEPT)
@@ -163,6 +172,57 @@ class Page(unittest.TestCase):
         written, lines = tables.fill(page, rounds.keep(rows), rounds)
         self.assertNotIn(None, lines.values(), "a table has no place in the page")
         self.assertEqual(written, page)
+
+    def rounds_table(self, lines: list[dict]) -> list[list[str]]:
+        """The table of the rounds for these lines of a leaderboard, cell by cell."""
+        with tempfile.TemporaryDirectory() as folder:
+            table = Path(folder) / "table.csv"
+            with open(table, "w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=list(lines[0]))
+                writer.writeheader()
+                writer.writerows(lines)
+            rows, _ = lb.read(table)
+        rounds = lb.Rounds(rows)
+        written = tables.between_rounds(rounds.keep(rows), rounds)
+        return [
+            [cell.strip() for cell in line.strip("|").split("|")] for line in written
+        ]
+
+    def test_two_rounds_have_a_column_for_the_change(self):
+        with open(KEPT, encoding="utf-8", newline="") as f:
+            written = self.rounds_table(list(csv.DictReader(f)))
+        self.assertEqual(written[0][:4], ["Model", "F1 `v1`", "F1 `v2`", "Change"])
+        self.assertEqual(written[0][4], "Precision % `v1` → `v2`")
+        sam3 = next(line for line in written if line[0] == "SAM 3, text prompt")
+        self.assertEqual(sam3[1:5], ["67.6", "69.6", "+2.0", "74.2 → 85.3"])
+
+    def test_three_rounds_stand_side_by_side(self):
+        with open(KEPT, encoding="utf-8", newline="") as f:
+            lines = later_round(list(csv.DictReader(f)))
+        # SAM 3.1 has no line in the first round here
+        gone = "SAM 3.1 · text 'grape cluster' → fine-tuned on our clips (grapes_v1)"
+        written = self.rounds_table([line for line in lines if line["model"] != gone])
+        self.assertEqual(
+            written[0][:5],
+            [
+                "Model",
+                "F1 `v1`",
+                "F1 `v2`",
+                "F1 `v10`",
+                "Precision % `v1` → `v2` → `v10`",
+            ],
+        )
+        by_name = {line[0]: line for line in written}
+        self.assertEqual(
+            by_name["SAM 3, text prompt"][1:5],
+            ["67.6", "69.6", "72.6", "74.2 → 85.3 → 85.3"],
+        )
+        self.assertEqual(
+            by_name["SAM 3.1, text prompt"][1:5],
+            ["—", "65.1", "68.1", "— → 84.0 → 84.0"],
+        )
+        # the model whose latest round is the best comes first
+        self.assertEqual(written[2][0], "SAM 3, text prompt")
 
     def test_numbers_are_rounded_from_the_full_value(self):
         self.assertEqual(tables.one(66.2501), "66.3")
@@ -221,12 +281,32 @@ class Figures(unittest.TestCase):
         self.assertTrue(all(size > 10_000 for size in sizes), sizes)
         self.assertEqual(len(ranked), 23)
 
-    def test_a_later_round_takes_the_place_of_the_earliest(self):
+    def test_a_third_round_is_drawn_beside_the_two(self):
         made, rounds, ranked, unknown, _ = self.draw(later_round(self.lines))
         self.assertTrue(all(made.values()), made)
-        self.assertEqual(rounds.shown, ["grapes_v2", "grapes_v10"])
-        self.assertEqual({r["run"] for r in ranked}, {None, "grapes_v2", "grapes_v10"})
-        self.assertEqual(len(ranked), 23)
+        self.assertEqual(rounds.shown, ["grapes_v1", "grapes_v2", "grapes_v10"])
+        self.assertEqual(len(ranked), 31)
+        blues = [self.figures.blue(rounds, run) for run in [None, *rounds.shown]]
+        self.assertEqual(len(set(blues)), 4)
+
+    def test_a_fourth_round_takes_the_place_of_the_earliest(self):
+        lines = later_round(later_round(self.lines), "grapes_v11")
+        made, rounds, ranked, unknown, _ = self.draw(lines)
+        self.assertTrue(all(made.values()), made)
+        self.assertEqual(rounds.shown, ["grapes_v2", "grapes_v10", "grapes_v11"])
+        self.assertEqual(
+            {r["run"] for r in ranked}, {None, "grapes_v2", "grapes_v10", "grapes_v11"}
+        )
+        self.assertEqual(len(ranked), 31)
+
+    def test_one_round_alone(self):
+        lines = [line for line in self.lines if "grapes_v1" not in line["model"]]
+        made, rounds, ranked, unknown, _ = self.draw(lines)
+        self.assertEqual(rounds.shown, ["grapes_v2"])
+        self.assertFalse(made["rounds.png"])
+        self.assertTrue(
+            all(there for name, there in made.items() if name != "rounds.png")
+        )
 
     def test_models_the_scripts_have_not_seen(self):
         made, rounds, ranked, unknown, _ = self.draw(other_models(self.lines))

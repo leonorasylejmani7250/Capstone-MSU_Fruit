@@ -5,7 +5,7 @@
     python make_tables.py ../data/results/leaderboard_val.csv
         reads that table instead
     python make_tables.py --rounds grapes_v1 grapes_v3
-        shows these two training rounds, the earlier one first
+        shows these training rounds, the earliest first
         → the four tables of RESULTS.md
 
 RESULTS.md marks the place of each table with two lines:
@@ -16,7 +16,7 @@ RESULTS.md marks the place of each table with two lines:
 The script writes the table between them and leaves the rest of the page as it is: the
 text is written by hand. The four tables are automatic (every automatic model),
 detectors (each detector alone and in front of each model), prompted (a person's box or
-click) and rounds (the latest training round against the one before). They show the
+click) and rounds (each model from training round to training round). They show the
 same lines as the figures of make_figures.py; leaderboard.py says how a line of the
 table is read. A number is rounded to one decimal from the table's full value.
 """
@@ -138,24 +138,33 @@ def prompted(rows: list[dict], rounds: Rounds) -> list[str]:
 
 
 def between_rounds(rows: list[dict], rounds: Rounds) -> list[str]:
-    """Each model trained in both rounds shown, the earlier round against the later
-    one. Change is the difference of the two F1 numbers as the table shows them.
+    """Each model trained in two or more of the rounds shown, round by round. A dash
+    stands for a round the model was not trained in. With two rounds shown, Change is
+    the difference of the two F1 numbers as the table shows them.
     """
     groups = lb.across_rounds(ranked(rows), rounds)
     if not groups:
         return []
-    old, new = (f"`{short(run)}`" for run in rounds.shown)
-    header = ["Model", f"F1 {old}", f"F1 {new}", "Change"]
+    names = [f"`{short(run)}`" for run in rounds.shown]
+    header = ["Model"] + [f"F1 {name}" for name in names]
+    if len(names) == 2:
+        header.append("Change")
     header += [
-        f"{name} {old} → {new}"
-        for name in ("Precision %", "Recall %", "Count bias / frame")
+        f"{column} {' → '.join(names)}"
+        for column in ("Precision %", "Recall %", "Count bias / frame")
     ]
+
+    def cell(model: dict | None, key: str, sign: bool = False) -> str:
+        return one(model[key], sign) if model else "—"
+
     lines = []
-    for name, (before, after) in groups.items():
-        change = tenth(after["F1"]) - tenth(before["F1"])
-        line = [name, one(before["F1"]), one(after["F1"]), one(change, sign=True)]
+    for name, models in groups.items():
+        line = [name] + [cell(m, "F1") for m in models]
+        if len(names) == 2:
+            before, after = models
+            line.append(one(tenth(after["F1"]) - tenth(before["F1"]), sign=True))
         line += [
-            f"{one(before[key], sign)} → {one(after[key], sign)}"
+            " → ".join(cell(m, key, sign) for m in models)
             for key, sign in (("precision", False), ("recall", False), ("bias", True))
         ]
         lines.append(line)

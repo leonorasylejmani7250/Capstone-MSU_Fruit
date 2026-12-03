@@ -5,17 +5,17 @@
     python make_figures.py ../data/results/leaderboard_val.csv
         reads that table instead
     python make_figures.py --rounds grapes_v1 grapes_v3
-        shows these two training rounds, the earlier one first
+        shows these training rounds, the earliest first
         → figures/*.png in this folder
 
 The table is the one `python fruit.py evaluate` writes (../sam2_pipeline). Without
---rounds the figures show the latest training round, the one before it and the models
-that were not trained on our clips. leaderboard.py says how a line of the table is read.
-The packages are in requirements.txt.
+--rounds the figures show the latest three training rounds and the models that were not
+trained on our clips. leaderboard.py says how a line of the table is read. The packages
+are in requirements.txt.
 
 Blue means the same thing in every figure that colours models by training round: the
-palest blue is a model that was never trained on our clips, the middle blue the earlier
-of the two rounds, the darkest blue the later one.
+palest blue is a model that was never trained on our clips, and the rounds get darker
+from the earliest to the latest.
 
 Every figure carries a note of the table and the rounds it was drawn from, which
 publish.py reads to tell the figures of this table from those of an earlier one.
@@ -46,8 +46,10 @@ HERE = Path(__file__).resolve().parent
 
 INK, MUTED, GRID, AXIS, SURFACE = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#ffffff"
 BLUE, PALE_BLUE, ORANGE, RED = "#257de0", "#cce3fd", "#f47230", "#ec4647"
-# Not trained on our clips, the earlier of the two rounds shown, the later one.
-NO_ROUND, FIRST, LAST = "#84b9f3", "#338ced", "#0e3d7e"
+# A model that was not trained on our clips, then the rounds shown from the earliest to
+# the latest. Two rounds take the first and the last of the three blues, one round the
+# last.
+NO_ROUND, BLUES = "#84b9f3", ["#338ced", "#1b64be", "#0e3d7e"]
 # One blue from light to dark, for a score from 0 to 100.
 HEAT = LinearSegmentedColormap.from_list(
     "blues",
@@ -91,7 +93,8 @@ def blue(rounds: Rounds, run: str | None) -> str:
     """The blue of a training round."""
     if run is None:
         return NO_ROUND
-    return LAST if run == rounds.shown[-1] else FIRST
+    blues = {1: BLUES[-1:], 2: BLUES[::2]}.get(len(rounds.shown), BLUES)
+    return blues[rounds.shown.index(run)]
 
 
 def dot(marker: str, colour: str, label: str) -> Line2D:
@@ -148,8 +151,10 @@ def figure(lines: int, panels: int = 1, width: float = 10.0):
     return fig, list(axes[0])
 
 
-def heading(fig, title: str, subtitle: str, *legends: list) -> None:
-    """The title, a line under it, and a line for each legend."""
+def heading(fig, title: str, subtitle: str, *legends: list, handle=1.1) -> None:
+    """The title, a line under it, and a line for each legend. handle: the room for a
+    legend's marker, in letter heights.
+    """
     height = fig.get_figheight()
     bold = dict(fontsize=13, fontweight="bold", va="center")
     fig.text(0.012, 1 - 0.26 / height, title, **bold)
@@ -160,7 +165,7 @@ def heading(fig, title: str, subtitle: str, *legends: list) -> None:
             loc="center left",
             bbox_to_anchor=(0.004, 1 - (0.82 + 0.26 * line) / height),
             ncols=len(handles),
-            handlelength=1.1,
+            handlelength=handle,
             handletextpad=0.5,
             columnspacing=1.6,
         )
@@ -247,6 +252,9 @@ def f1(rows: list[dict], rounds: Rounds):
     return fig
 
 
+# The least distance, in points of precision and recall, between two marks that an
+# arrow joins.
+ROOM = 5
 SHAPES = {
     "text": ("o", "{}, asked by text"),
     "chain": ("s", "a detector in front of a model"),
@@ -280,13 +288,12 @@ def precision_recall(rows: list[dict], rounds: Rounds):
         end = (100, score * 100 / (200 - score))
         ax.annotate(f"F1 {score}", end, xytext=(-3, 3), ha="right", color=MUTED, **TIP)
     arrow = dict(arrowstyle="-|>", color=MUTED, linewidth=0.9, shrinkA=6, shrinkB=6)
-    for before, after in lb.across_rounds(models, rounds).values():
-        ax.annotate(
-            "",
-            xy=(after["recall"], after["precision"]),
-            xytext=(before["recall"], before["precision"]),
-            arrowprops=arrow,
-        )
+    for lines in lb.across_rounds(models, rounds).values():
+        spots = [(m["recall"], m["precision"]) for m in lines if m]
+        for before, after in zip(spots, spots[1:]):
+            # two marks that nearly touch leave no room for an arrow
+            if math.dist(before, after) >= ROOM:
+                ax.annotate("", xy=after, xytext=before, arrowprops=arrow)
     for m in models:
         ax.scatter(
             m["recall"],
@@ -310,8 +317,8 @@ def precision_recall(rows: list[dict], rounds: Rounds):
         if what in used
     ]
     subtitle = "Up is fewer wrong marks, right is fewer missed clusters."
-    if len(rounds.shown) == 2:
-        subtitle += " An arrow goes from a model's earlier round to its later one."
+    if len(rounds.shown) > 1:
+        subtitle += " An arrow goes from a model's round to its next one."
     heading(
         fig,
         "The two ways to be wrong: marking too much, finding too little",
@@ -420,45 +427,70 @@ def counting(rows: list[dict], rounds: Rounds):
     return fig
 
 
+# The size and the line width of the ring of an earlier round: the round before the
+# latest, then the one before that. The latest round is a dot of size DOT inside them.
+DOT, RINGS = 41, [(96, 1.6), (219, 1.6)]
+
+
+def ring(colour: str, size: float, width: float, label: str) -> Line2D:
+    """A ring for a legend."""
+    look = dict(marker="o", linestyle="", markersize=size**0.5, markeredgewidth=width)
+    drawn = Line2D([], [], label=label, **look)
+    drawn.set(markerfacecolor=SURFACE, markeredgecolor=colour)
+    return drawn
+
+
 def between_rounds(rows: list[dict], rounds: Rounds):
-    """Each model that was trained in both rounds, the earlier round against the
-    later one. The earlier round is a ring and the later one a dot, so both show when
-    a score hardly moved.
+    """Each model that was trained in two or more of the rounds shown, round by round.
+    The latest round is a dot and each earlier round a ring, wider for an earlier
+    round, so every round shows when a score hardly moved. The number at the end of a
+    line is the latest round's.
     """
     groups = lb.across_rounds(ranked(rows), rounds)
     if not groups:
         return None
     names = list(groups)
-    earlier, later = rounds.shown
-    first, last = blue(rounds, earlier), blue(rounds, later)
+    *earlier, last = rounds.shown
+    # each earlier round with its ring, the widest ring first so the others lie on it
+    rings = list(zip(earlier, RINGS[len(earlier) - 1 :: -1]))
     fig, axes = figure(len(names), panels=3, width=12.5)
     titles = {"F1": "F1", "precision": "Precision %", "recall": "Recall %"}
     for ax, (score, title) in zip(axes, titles.items()):
         lines_axis(ax, names, (0, 100), title)
         for y, name in enumerate(names):
-            before, after = (m[score] for m in groups[name])
-            if math.isnan(before + after):
-                continue
-            ax.plot([before, after], [y, y], color=AXIS, linewidth=2)
-            ring = dict(s=130, facecolors=SURFACE, edgecolors=first, linewidths=2.2)
-            ax.scatter(before, y, zorder=3, **ring)
-            ax.scatter(after, y, s=60, color=last, zorder=4)
-            # The number goes on the side where the ring is not.
-            side = dict(xytext=(-10, 0), ha="right") if after < before else {}
-            ax.annotate(
-                f"{after:.1f}",
-                (after, y),
-                **{**TIP, "xytext": (10, 0), "ha": "left", **side},
-            )
-    ring = Line2D([], [], marker="o", linestyle="", markersize=9, markeredgewidth=2)
-    ring.set(markerfacecolor=SURFACE, markeredgecolor=first)
-    ring.set_label(f"round {short(earlier)}")
+            scores = {m["run"]: m[score] for m in groups[name] if m}
+            scores = {run: v for run, v in scores.items() if not math.isnan(v)}
+            if len(scores) > 1:
+                ends = [min(scores.values()), max(scores.values())]
+                ax.plot(ends, [y, y], color=AXIS, linewidth=2)
+            for run, (size, width) in rings:
+                if run in scores:
+                    look = dict(facecolors=SURFACE, edgecolors=blue(rounds, run))
+                    ax.scatter(
+                        scores[run], y, s=size, linewidths=width, zorder=3, **look
+                    )
+            if last in scores:
+                ax.scatter(scores[last], y, s=DOT, color=blue(rounds, last), zorder=4)
+                ax.annotate(
+                    f"{scores[last]:.1f}",
+                    (1, y),
+                    xycoords=("axes fraction", "data"),
+                    xytext=(5, 0),
+                    ha="left",
+                    **TIP,
+                )
+    handles = [
+        ring(blue(rounds, run), size, width, f"round {short(run)}")
+        for run, (size, width) in rings
+    ]
+    handles.append(dot("o", blue(rounds, last), f"round {short(last)}"))
     heading(
         fig,
-        f"What round {short(later)} changed",
+        "Each model from one training round to the next",
         "The same models, trained again on more labelled clips. The number is round"
-        f" {short(later)}'s.",
-        [ring, dot("o", last, f"round {short(later)}")],
+        f" {short(last)}'s.",
+        handles,
+        handle=1.8,
     )
     return fig
 

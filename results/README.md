@@ -45,8 +45,9 @@ The round's fine-tuned models go on the same release, each from its own folder: 
 
 ## What the page shows
 
-- **The latest training round next to the one before it**, with the models that were not trained on our clips. A training round is a run name given to `hpcc/run_all.sh`, such as `grapes_v2`. Rounds are put in the order of their names, `grapes_v9` before `grapes_v10`. An earlier round stays in `leaderboard_val.csv` and is left out of the figures and the tables.
-- **Two other rounds:** `python make_figures.py --rounds grapes_v1 grapes_v3`, the earlier one first, and the same for `make_tables.py`. One name shows that round alone.
+- **The latest three training rounds side by side**, with the models that were not trained on our clips. A training round is a run name given to `hpcc/run_all.sh`, such as `grapes_v2`. Rounds are put in the order of their names, `grapes_v9` before `grapes_v10`. A round before those three stays in `leaderboard_val.csv` and is left out of the figures and the tables.
+- **A round is shown with the lines the table has for it.** Every line of the table is scored on the same val clips. After val clips were added, the SAM 3 and SAM 3.1 models of the earlier rounds are scored again only once their masks cover the new clips ([`../hpcc/README.md`](../hpcc/README.md#4-fine-tune-every-model-and-score-them-all), step 4, "Rows the chain does not make"); until then those rounds lack these models.
+- **Other rounds:** `python make_figures.py --rounds grapes_v1 grapes_v3`, one to three names with the earliest first, and the same for `make_tables.py`. One name shows that round alone.
 - **Another table:** `python make_figures.py ../data/results/leaderboard_val.csv` reads it without copying it here, and the same for `make_tables.py`.
 - **A new model** needs no change in this folder when its row is named like the others ([`../hpcc/README.md`, "Adding a model"](../hpcc/README.md#adding-a-model)). A row with a name of another shape is kept under that name, as a model that was not trained on our clips, and both scripts print it.
 
@@ -55,10 +56,10 @@ The round's fine-tuned models go on the same release, each from its own folder: 
 | File | What it shows |
 |---|---|
 | `figures/f1.png` | F1 of every automatic model, best first |
-| `figures/precision_recall.png` | Precision against recall, with an arrow from each model's earlier round to its later one |
+| `figures/precision_recall.png` | Precision against recall, with an arrow from each round of a model to its next |
 | `figures/marks_per_frame.png` | What each model marks in an average frame: clusters found, missed, and wrong marks |
 | `figures/counting.png` | Count bias and count error per frame, and tracks over the clips |
-| `figures/rounds.png` | F1, precision and recall of each model in the two rounds |
+| `figures/rounds.png` | F1, precision and recall of each model, round by round |
 | `figures/detectors.png` | F1 of each detector alone and in front of each model that follows its boxes |
 | `figures/prompted.png` | J&F, J and F of each model that follows a person's box or click |
 
@@ -73,7 +74,7 @@ Every figure carries a note of the table and the rounds it was drawn from, insid
 | `automatic` | Every automatic model, best F1 first | `figures/f1.png` |
 | `detectors` | F1 of each detector alone and in front of each model | `figures/detectors.png` |
 | `prompted` | J&F, J and F with a person's box or click | `figures/prompted.png` |
-| `rounds` | Each model in the two rounds, with the change in F1 | `figures/rounds.png` |
+| `rounds` | Each model round by round | `figures/rounds.png` |
 
 `make_tables.py` writes each table between two lines of `RESULTS.md` that GitHub does not show, `<!-- table: automatic -->` and `<!-- end of table -->`. A table edited by hand is written over at the next run. Each number is rounded to one decimal from the full value in `leaderboard_val.csv`.
 
