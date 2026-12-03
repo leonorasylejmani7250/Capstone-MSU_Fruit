@@ -1,5 +1,5 @@
 # MSU FRUIT: HPCC instructions, labelling guide and pipeline guide
-The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `c804f33`) as one file, in this order:
+The guides on `main` of [Capstone-MSU_Fruit](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit) (commit `e94966a`) as one file, in this order:
 
 1. [HPCC instructions](#hpcc-instructions): the whole workflow on the MSU HPCC, from logging in to the cluster counts
 2. [Labelling guide](#labelling-guide)
@@ -104,6 +104,15 @@ In a Jupyter notebook on the HPCC you draw one box around each cluster, and SAM 
 
 ### 4. Fine-tune every model and score them all
 
+Two things first:
+
+- **Room in your home folder.** A round writes about 30 GB into your clone ("Free the space", below, has the table), and the home folder holds 100 GB. `quota` shows how full `home` is. A home folder that fills up while a round runs stops its trainings.
+- **Labels that stand still.** Agree with the team that nobody marks a clip done, or changes a clip that is done, until the round's leaderboard is written. Each model trains on the clips that are done when its own job starts, and the leaderboard drops every row that was scored on other clips or labels.
+
+```bash
+quota
+```
+
 ```bash
 cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v1
@@ -126,7 +135,36 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v2 5000 150 30
 ```
 
-When `squeue --me` lists none of the jobs any more, the round is done and `data/results/leaderboard_val.csv` is its leaderboard. Two things follow.
+When `squeue --me` lists none of the jobs any more, see how each one ended:
+
+```bash
+cd ~/Capstone-MSU_Fruit
+sacct -X -j "$(paste -sd, data/runs/run_all_grapes_v1.txt)" --format=JobID,JobName,State,Elapsed
+```
+
+Every job should say `COMPLETED`; the first SAM 2.1 job may say `TIMEOUT`, because the second one went on from there. `data/results/leaderboard_val.csv` is then the round's leaderboard. A job that says `FAILED` has the reason at the end of its log ([Watch the jobs](#watch-the-jobs)), and [If something goes wrong](#if-something-goes-wrong) has the cases met so far.
+
+**Rows the chain does not make.** Two kinds:
+
+- **A detector in front of SAM 3.** [`sam3_pipeline/README.md`](#4-yolo-finds-the-clusters-sam-3-follows-them), step 4: three blocks, one row per detector.
+- **The SAM 3 and SAM 3.1 models of earlier rounds, once val clips have been added.** Their masks cover the val clips of their own round, and the leaderboard leaves out a model that has no masks for a val clip (`✗ … needs one PNG per frame`). To keep an earlier round in the table, write its masks again. For round `grapes_v1`, after the first block of that step 4, which makes the detectors' boxes:
+
+  ```bash
+  cd ~/Capstone-MSU_Fruit/sam3_pipeline
+  source hpcc/activate.sh
+  python run.py clips --checkpoint model/sam3_grapes_v1.pt
+  python run.py clips --boxes all --checkpoint model/sam3_grapes_v1.pt
+  ```
+
+  ```bash
+  cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
+  source hpcc/activate.sh
+  python run.py clips --checkpoint model/sam3_1_grapes_v1.pt
+  ```
+
+  SAM 2.1 and the YOLO models of earlier rounds need nothing: the leaderboard runs them itself.
+
+Then the leaderboard once more, so that every row is in it ([`sam2_pipeline/README.md`](#4-the-leaderboard), step 4). Three things follow.
 
 **Write the round up.** [`results/README.md`](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/blob/main/results/README.md#after-a-new-leaderboard), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard, and a third publishes the page and the leaderboard from the HPCC.
 
@@ -137,6 +175,25 @@ When `squeue --me` lists none of the jobs any more, the round is done and `data/
 - **YOLO26, YOLO11:** nothing to copy. `model/best.pt` stays the WGISD model: the leaderboard calls it `· trained on WGISD`, and the next round starts from it. A YOLO fine-tuned on our clips stays in `data/runs/` and counts a video when it is named, with `--model` in its own pipeline (step 4 of its README) or `--detector` in the SAM 2.1 pipeline (step 5 of its README).
 
 Then fill in the table of that `model/` folder's README, which also has the block that puts a SAM model on the round's release for the team.
+
+**Free the space.** What a round leaves in your clone:
+
+| Where | What | Size |
+|---|---|---|
+| `data/runs/sam3_<name>/`, `data/runs/sam3_1_<name>/` | Meta's trainer for SAM 3 and SAM 3.1: its checkpoint, its logs and the copy of our clips it trained on | about 10 GB each |
+| `sam3_pipeline/model/sam3_<name>.pt`, `sam3_1_pipeline/model/sam3_1_<name>.pt` | The fine-tuned SAM 3 and SAM 3.1 | 3.5 GB each |
+| `data/runs/<name>/` | The SAM 2.1 training: its checkpoint and logs | about 1 GB |
+| `data/models/sam2.1_base_plus_<name>.pt` | The fine-tuned SAM 2.1 | 0.3 GB |
+| `data/runs/yolo26_<name>/`, `data/runs/yolo11_<name>/` | Each fine-tuned YOLO, with the copy of our clips it trained on | 0.4 GB each |
+
+Once the round is scored, the two trainer folders can go. The models stay in the `model/` folders, each with its `.json` recipe:
+
+```bash
+cd ~/Capstone-MSU_Fruit
+rm -rf data/runs/sam3_grapes_v1 data/runs/sam3_1_grapes_v1
+```
+
+That frees 20 GB. A training whose folder is gone cannot be continued or merged again.
 
 ### 5. Count the clusters in every video
 
@@ -186,12 +243,28 @@ tail -n 20 "$(ls -t ~/Capstone-MSU_Fruit/*_pipeline/*.out | head -1)"
 
 Each pipeline's logs are in its own folder, named `<job name>-<job id>.out`: `fruit-…` in `sam2_pipeline`, `sam3-…`, `sam3_1-…`, `yolo26-…`, `yolo11-…` in theirs.
 
+How today's jobs ended:
+
+```bash
+sacct -X --format=JobID,JobName,State,Elapsed
+```
+
+`COMPLETED` is a job that did its work. `TIMEOUT` ran out of its hours and `FAILED` stopped on an error: in both cases the end of the job's log says where it was.
+
 ### One pipeline at a time
 
 Each pipeline's README has its own steps as blocks to paste: [SAM 2.1](#sam-21-pipeline), [SAM 3](#sam-3-pipeline), [SAM 3.1](#sam-31-pipeline), [YOLO26](#yolo26-pipeline), [YOLO11](#yolo11-pipeline). They use two kinds of command:
 
 - **In the terminal**, for what takes a few minutes: `source hpcc/activate.sh` in the pipeline's folder, then the command. A process on a development node gets two hours of CPU time; the activate scripts keep a program to 8 CPU threads so that this lasts.
 - **As a batch job**, for training and for whole folders of video: `sbatch hpcc/run.sb …` from the pipeline's folder.
+
+The development node's four GPUs are shared with everyone who is logged in, and a command in the terminal starts on the first one. When that one is full of another person's program, the command stops with `CUDA out of memory`. This line picks the GPU with the most free memory for every command that follows in the same terminal:
+
+```bash
+export CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits | sort -t, -k2 -nr | head -n 1 | cut -d, -f1)
+```
+
+A batch job gets a GPU of its own. Before an `sbatch` line in a terminal where the line above was used: `unset CUDA_VISIBLE_DEVICES`.
 
 ### Getting a better model
 
@@ -328,6 +401,11 @@ A new model gets a folder of its own and an environment of its own. Nothing chan
 | `-bash: dev-amd24-h200: command not found` | It needs `ssh` in front: `ssh dev-amd24-h200`. |
 | `Unable to open file hpcc/run.sb`, or `can't open file …/train.py` | The wrong folder. Every block starts with the `cd` line it needs; paste the whole block. |
 | `Killed` in the middle of a run in the terminal | The process used up its two hours of CPU time. Start from `source hpcc/activate.sh` in the pipeline's folder, which limits the CPU threads, or submit the run as a batch job. |
+| Several jobs of a round say `FAILED` in `sacct` after running for a while, a job after them fails in 0 seconds, and `quota` shows `home` at 100% or more | The home folder filled up and the trainings stopped while saving. Free space first ([step 4](#4-fine-tune-every-model-and-score-them-all), "Free the space": the trainer folders of earlier rounds). Then remove what the stopped trainings left, `rm -rf` with each one's folder from the table there: a checkpoint saved on a full disk may be incomplete, and a YOLO training that was cut off is not continued. Then `bash hpcc/run_all.sh` with the same name again. |
+| `CUDA out of memory` in the terminal for a command that ran before, in a message that names another process with many GiB `in use` | Another person's program fills that GPU of the development node. [One pipeline at a time](#one-pipeline-at-a-time) has the line that picks the GPU with the most free memory. Then paste the block again. |
+| `✗ …: FileNotFoundError: … needs one PNG per frame` in the leaderboard's output, and that model has no row | The model's masks do not cover every val clip: clips were marked done after the masks were written. [Step 4](#4-fine-tune-every-model-and-score-them-all), "Rows the chain does not make", writes them again. |
+| `(… earlier row(s) were scored on a different set of clips or labels and were dropped)` | A val clip was marked done, or its labels changed, since those rows were scored, and rows scored on different clips are never shown together. The leaderboard scores every model again by itself. The SAM 3 and SAM 3.1 rows come back once their masks cover the new clips (the row above). |
+| A detector's row is named `YOLO-seg → fine-tuned on our clips (…)`, or `python fruit.py boxes` lists it with fewer epochs than the 100 it was asked for | Its training was cut off, and a later job with the same name kept the unfinished `weights/best.pt`. Delete the run, `rm -rf data/runs/yolo26_grapes_v1`, and train it again from `sam2_pipeline/`: `sbatch --time=02:00:00 hpcc/run.sb train-detector --base ../yolo26_pipeline/model/best.pt --epochs 100 --name yolo26_grapes_v1`. |
 | A job stays `PD` for a long time | Jobs that ask for more than 4 hours wait much longer. The scripts here ask for 4 hours or less; a job that runs out of time continues when it is submitted again. |
 | `The HPCC's conda (the Miniforge3 module) does not load here` on a development node, or `conda` stops with `No module named …` before anything of ours runs | Check the cluster's own conda: `(module purge; module load Miniforge3; conda --version)`. If that fails too, it is the HPCC, not your setup: try later, or write to ICER through <https://contact.icer.msu.edu>. |
 | `NOT built: the environment of …` at the end of the setup | The lines under that folder's `=== Step` say why. Then, in that folder on a development node: `bash hpcc/setup_env.sh`. The other environments are ready. |
@@ -408,6 +486,8 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v1
 ```
 
+Labelling pauses while a round runs, until its leaderboard is written: each model trains on the clips that are done when its own job starts, and a `val` clip marked done in between drops the rows scored so far.
+
 ---
 
 ## SAM 2.1 pipeline
@@ -487,12 +567,21 @@ cd ~/Capstone-MSU_Fruit/sam2_pipeline
 bash --login hpcc/run.sb evaluate
 ```
 
-A few minutes, in the terminal. It scores every model on the labelled val clips, prints two tables and saves them as `data/results/leaderboard_val.csv`:
+A few minutes in the terminal for a handful of models and clips. It scores every model on the labelled val clips, prints two tables and saves them as `data/results/leaderboard_val.csv`:
 
 - **Prompted** (SAM 2.1): shown each cluster once by a box or a click, must follow it. Headline **J&F** (0–100).
 - **Automatic** (YOLO26, YOLO11, YOLOE, detector → SAM 2.1, SAM 3, SAM 3.1, detector → SAM 3): gets only pixels. Headline **F1** at IoU 0.5, plus precision, recall, count error, tracks found vs true.
 
 Row names say what each model is: `· pretrained`, `· trained on WGISD`, `· zero-shot`, or `→ fine-tuned on our clips (<run>)`. SAM 3 and SAM 3.1 get their rows from step 2 of their own READMEs, detector → SAM 3 from step 4 of the [SAM 3 README](#4-yolo-finds-the-clusters-sam-3-follows-them).
+
+Every model is run again each time, so the time grows with the models and the val clips: the models of three training rounds on 33 val clips take a little over an hour. From about half an hour on, submit it as a batch job, which a closed terminal does not stop:
+
+```bash
+cd ~/Capstone-MSU_Fruit/sam2_pipeline
+sbatch hpcc/run.sb evaluate
+```
+
+When `squeue --me` no longer lists the job, the two tables are at the end of its log, the newest `fruit-….out` in this folder.
 
 #### 5. Count the clusters in a video
 
@@ -617,6 +706,7 @@ COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and 
 | `cannot find videos/…` | The path is under `data/videos/`: `python fruit.py status` lists every video with its path. |
 | `Killed` in the middle of a run in the terminal | The process used up its two hours of CPU time on the development node. Submit the run as a batch job: the same line with `sbatch` in place of `bash --login`. |
 | Job log: weights download fails | Compute nodes may be offline. On a development node: `python fruit.py download --sizes base_plus`. |
+| `✗ …: FileNotFoundError: … needs one PNG per frame` in the leaderboard's output | That SAM 3 or SAM 3.1 model has no masks for a val clip that was marked done later. [`../hpcc/README.md`](#4-fine-tune-every-model-and-score-them-all), step 4, "Rows the chain does not make", writes them again. |
 | `CUDA out of memory` while scoring | Smaller SAM 2.1 (`size:` in `configs/lineup.yaml`), or a bigger GPU than the A100 the job asks for (`sbatch --gpus=h200:1 …`). |
 | `setup_env.sh` fails at `pip install torch` | Run it on a development node. If its final check fails on a GPU node, ask ICER which CUDA version the drivers support, `pip uninstall -y torch torchvision`, change `cu126` in the script, re-run. |
 | Labelling screen blank in Colab | Runtime ▸ Restart session, Run all. In OnDemand, use JupyterLab. |
@@ -682,7 +772,7 @@ cd ~/Capstone-MSU_Fruit/sam3_pipeline
 sbatch --time=04:00:00 hpcc/run.sb finetune.py --run grapes_v1
 ```
 
-One batch job: about 40 minutes for a few labelled clips, about 70 minutes for 30. To see how far it is (the first number in brackets is the epoch, 0 to 19):
+One batch job: about 40 minutes for a few labelled clips, about 70 minutes for 30, about 2 hours 45 minutes for 80. It keeps about 10 GB in `../data/runs/sam3_grapes_v1/`, so look at `quota` first when your home folder is nearly full; [`../hpcc/README.md`](#4-fine-tune-every-model-and-score-them-all), step 4, "Free the space", says when that folder can go. To see how far the job is (the first number in brackets is the epoch, 0 to 19):
 
 ```bash
 cd ~/Capstone-MSU_Fruit/sam3_pipeline
@@ -704,6 +794,8 @@ bash --login hpcc/run.sb evaluate
 ```
 
 Its row is `SAM 3 · text 'grape cluster' → fine-tuned on our clips (grapes_v1)`. From now on `run.py` uses the fine-tuned model, the newest file in `model/`, so step 1 counts with it; `--checkpoint release` after the command goes back to Meta's weights. A run name is trained once: after labelling more clips, use a new name such as `grapes_v2`.
+
+After val clips have been added, the leaderboard needs the masks of an earlier round's model again, or it leaves that model out. They come from the same block with the model's file named: `python run.py clips --checkpoint model/sam3_grapes_v1.pt`.
 
 #### 4. YOLO finds the clusters, SAM 3 follows them
 
@@ -807,7 +899,7 @@ The commands are then the ones above without the `source hpcc/activate.sh` and `
 | `can't open file …/run.py`, or `No module named 'sam3'` | Paste the whole block: it starts with the `cd` and `source hpcc/activate.sh` lines this folder needs. |
 | `401` / `GatedRepoError` on download | Access to `facebook/sam3` not approved yet, or `hf auth login` not done on this machine. |
 | `Killed` in the middle of a run in the terminal | The process used up the two hours of CPU time it gets on a development node. Submit the run as a batch job: `sbatch --time=04:00:00 hpcc/run.sb` and then the command without `python`. |
-| `CUDA out of memory` | `run.py`: shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
+| `CUDA out of memory` | In the terminal, in a message that names another process with many GiB `in use`: that GPU of the development node is full of another person's program, and [`../hpcc/README.md`](#one-pipeline-at-a-time), "One pipeline at a time", has the line that picks a free one. Otherwise, `run.py`: shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
 | `No module named sam3.train`, `psutil`, `einops`, `pycocotools` or `pkg_resources` | `python -m pip install -r requirements.txt`: it holds the `[train]` extra and the packages `sam3` imports without declaring them. |
 | The fine-tuning job fails with `training stops` after `matrix contains invalid numeric entries` or `Loss is nan` | On more than 20 training steps the model's output or the loss was not finite, or the weights themselves are no longer finite; the line with `training stops` says which. The last finished epoch is saved: make the model from it with `python finetune.py --run grapes_v1 --merge-only ../data/runs/sam3_grapes_v1/checkpoints/checkpoint.pt`. |
 | `No detector weights matched` after training | The trained checkpoint is kept in `../data/runs/sam3_<run>/checkpoints/`; open an issue with the first lines of `unmatched_tensors` from the `.json`. |
@@ -874,7 +966,7 @@ cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
 sbatch --time=04:00:00 hpcc/run.sb finetune.py --run grapes_v1
 ```
 
-One batch job: about 40 minutes for a few labelled clips, about 70 minutes for 30. To see how far it is (the first number in brackets is the epoch, 0 to 19):
+One batch job: about 40 minutes for a few labelled clips, about 70 minutes for 30, about 2 hours 45 minutes for 80. It keeps about 10 GB in `../data/runs/sam3_1_grapes_v1/`, so look at `quota` first when your home folder is nearly full; [`../hpcc/README.md`](#4-fine-tune-every-model-and-score-them-all), step 4, "Free the space", says when that folder can go. To see how far the job is (the first number in brackets is the epoch, 0 to 19):
 
 ```bash
 cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
@@ -896,6 +988,8 @@ bash --login hpcc/run.sb evaluate
 ```
 
 Its row is `SAM 3.1 · text 'grape cluster' → fine-tuned on our clips (grapes_v1)`. From now on `run.py` uses the fine-tuned model, the newest file in `model/`, so step 1 counts with it; `--checkpoint release` after the command goes back to Meta's weights. A run name is trained once: after labelling more clips, use a new name such as `grapes_v2`.
+
+After val clips have been added, the leaderboard needs the masks of an earlier round's model again, or it leaves that model out. They come from the same block with the model's file named: `python run.py clips --checkpoint model/sam3_1_grapes_v1.pt`.
 
 ### Reference
 
@@ -972,7 +1066,7 @@ The commands are then the ones above without the `source hpcc/activate.sh` and `
 | `401` / `GatedRepoError` on download | Access to `facebook/sam3.1` not approved yet, or `hf auth login` not done on this machine. |
 | `Killed` in the middle of a run in the terminal | The process used up the two hours of CPU time it gets on a development node. Submit the run as a batch job: `sbatch --time=04:00:00 hpcc/run.sb` and then the command without `python`. |
 | `the model was following 256 objects, as many as --max-objects lets it, and left new ones out` at the end of a video | The count of that video is too low, so it has no total. Run the same command again with a higher limit at its end, `--max-objects 512`: in a folder, only the videos without a total are counted. |
-| `CUDA out of memory` | `run.py video` as a batch job: ask for an H200, `--gpus=h200:1` after `sbatch`, as in step 1. Else lower `--max-objects` or shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
+| `CUDA out of memory` | In the terminal, in a message that names another process with many GiB `in use`: that GPU of the development node is full of another person's program, and [`../hpcc/README.md`](#one-pipeline-at-a-time), "One pipeline at a time", has the line that picks a free one. `run.py video` as a batch job: ask for an H200, `--gpus=h200:1` after `sbatch`, as in step 1. Else lower `--max-objects` or shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
 | `No module named sam3.train`, `psutil`, `einops`, `pycocotools` or `pkg_resources` | `python -m pip install -r requirements.txt`: it holds the `[train]` extra and the packages `sam3` imports without declaring them. |
 | The fine-tuning job fails with `training stops` after `matrix contains invalid numeric entries` or `Loss is nan` | On more than 20 training steps the model's output or the loss was not finite, or the weights themselves are no longer finite; the line with `training stops` says which. The last finished epoch is saved: make the model from it with `python finetune.py --run grapes_v1 --merge-only ../data/runs/sam3_1_grapes_v1/checkpoints/checkpoint.pt`. |
 | `No detector weights matched` after training | The trained checkpoint is kept in `../data/runs/sam3_1_<run>/checkpoints/`; open an issue with the first lines of `unmatched_tensors` from the `.json`. |
