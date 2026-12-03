@@ -6,7 +6,7 @@ CMSE 495 (Michigan State University) capstone with National Grape and MSU AgBioR
 
 | Deliverable | Where |
 |---|---|
-| The results, explained, with a figure for each part | [`results/RESULTS.md`](results/RESULTS.md): the leaderboard of the latest training round |
+| The results, explained, with a figure for each part | [`results/RESULTS.md`](results/RESULTS.md): the leaderboard of the latest training round, with the three rounds side by side |
 | How each figure and table of the results is made | [`results/README.md`](results/README.md): two commands make them from `results/leaderboard_val.csv` |
 | Install and run on the MSU HPCC | [`hpcc/README.md`](hpcc/README.md), five steps |
 | Install on a laptop, with a demo | [`sam2_pipeline/INSTALL.md`](sam2_pipeline/INSTALL.md), [`yolo26_pipeline/INSTALL.md`](yolo26_pipeline/INSTALL.md), [`yolo11_pipeline/INSTALL.md`](yolo11_pipeline/INSTALL.md) |
