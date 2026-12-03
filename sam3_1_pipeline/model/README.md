@@ -31,4 +31,4 @@ To use a shared one, download its parts into this folder and join them: [`../../
 
 | File | Started from | Trained on | Leaderboard F1 (release → fine-tuned) | Download |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| `sam3_1_grapes_v3.pt` | Meta's `sam3.1_multiplex.pt` | 82 labelled clips (656 frames, 6,325 clusters), 20 epochs, 2 Dec 2026 | 40.4 → 58.8 on 33 val clips | [grapes_v3](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases/tag/grapes_v3) |

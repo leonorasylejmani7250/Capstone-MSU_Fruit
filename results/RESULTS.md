@@ -217,7 +217,7 @@ The scores are in [`leaderboard_val.csv`](leaderboard_val.csv) in this folder an
 - **Making the figures and the tables again:** [`README.md`](README.md) in this folder.
 - **Scoring the models again:** [`../sam2_pipeline/README.md`, step 4](../sam2_pipeline/README.md#4-the-leaderboard). It needs the val clips and their labels, which aren't in this repository ([`../data/README.md`](../data/README.md)).
 - **Adding a SAM 3 or SAM 3.1 model to the table:** its guide ([`../sam3_pipeline/README.md`](../sam3_pipeline/README.md), [`../sam3_1_pipeline/README.md`](../sam3_1_pipeline/README.md)) first writes the model's masks for the val clips, then runs the same step.
-- **Getting the fine-tuned SAM 3 models:** each round's model is on that round's release (`grapes_v3`, `grapes_v2`, `grapes_v1`), in two parts. [`../sam3_pipeline/model/README.md`](../sam3_pipeline/model/README.md#using-a-shared-model) has the block that downloads, joins and checks one. They are shared under Meta's SAM License, which is on each release as `SAM_LICENSE.txt`.
+- **Getting the fine-tuned SAM 3 models:** each round's model is on that round's release (`grapes_v3`, `grapes_v2`, `grapes_v1`), in two parts. [`../sam3_pipeline/model/README.md`](../sam3_pipeline/model/README.md#using-a-shared-model) has the block that downloads, joins and checks one. The `v3` SAM 3.1 model is on the `grapes_v3` release too ([`../sam3_1_pipeline/model/README.md`](../sam3_1_pipeline/model/README.md)). They are shared under Meta's SAM License, which is on each release as `SAM_LICENSE.txt`.
 - When the val labels change, the leaderboard drops its earlier rows, so every row in the file is scored on the same clips and labels.
 
 <details>
