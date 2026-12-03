@@ -62,3 +62,5 @@ Fine-tune every model on the labelled clips and score them all ([hpcc/README.md]
 cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v1
 ```
+
+Labelling pauses while a round runs, until its leaderboard is written: each model trains on the clips that are done when its own job starts, and a `val` clip marked done in between drops the rows scored so far.

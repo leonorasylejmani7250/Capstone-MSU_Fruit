@@ -91,6 +91,15 @@ In a Jupyter notebook on the HPCC you draw one box around each cluster, and SAM 
 
 ## 4. Fine-tune every model and score them all
 
+Two things first:
+
+- **Room in your home folder.** A round writes about 30 GB into your clone ("Free the space", below, has the table), and the home folder holds 100 GB. `quota` shows how full `home` is. A home folder that fills up while a round runs stops its trainings.
+- **Labels that stand still.** Agree with the team that nobody marks a clip done, or changes a clip that is done, until the round's leaderboard is written. Each model trains on the clips that are done when its own job starts, and the leaderboard drops every row that was scored on other clips or labels.
+
+```bash
+quota
+```
+
 ```bash
 cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v1
@@ -113,7 +122,36 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/run_all.sh grapes_v2 5000 150 30
 ```
 
-When `squeue --me` lists none of the jobs any more, the round is done and `data/results/leaderboard_val.csv` is its leaderboard. Two things follow.
+When `squeue --me` lists none of the jobs any more, see how each one ended:
+
+```bash
+cd ~/Capstone-MSU_Fruit
+sacct -X -j "$(paste -sd, data/runs/run_all_grapes_v1.txt)" --format=JobID,JobName,State,Elapsed
+```
+
+Every job should say `COMPLETED`; the first SAM 2.1 job may say `TIMEOUT`, because the second one went on from there. `data/results/leaderboard_val.csv` is then the round's leaderboard. A job that says `FAILED` has the reason at the end of its log ([Watch the jobs](#watch-the-jobs)), and [If something goes wrong](#if-something-goes-wrong) has the cases met so far.
+
+**Rows the chain does not make.** Two kinds:
+
+- **A detector in front of SAM 3.** [`sam3_pipeline/README.md`](../sam3_pipeline/README.md#4-yolo-finds-the-clusters-sam-3-follows-them), step 4: three blocks, one row per detector.
+- **The SAM 3 and SAM 3.1 models of earlier rounds, once val clips have been added.** Their masks cover the val clips of their own round, and the leaderboard leaves out a model that has no masks for a val clip (`✗ … needs one PNG per frame`). To keep an earlier round in the table, write its masks again. For round `grapes_v1`, after the first block of that step 4, which makes the detectors' boxes:
+
+  ```bash
+  cd ~/Capstone-MSU_Fruit/sam3_pipeline
+  source hpcc/activate.sh
+  python run.py clips --checkpoint model/sam3_grapes_v1.pt
+  python run.py clips --boxes all --checkpoint model/sam3_grapes_v1.pt
+  ```
+
+  ```bash
+  cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
+  source hpcc/activate.sh
+  python run.py clips --checkpoint model/sam3_1_grapes_v1.pt
+  ```
+
+  SAM 2.1 and the YOLO models of earlier rounds need nothing: the leaderboard runs them itself.
+
+Then the leaderboard once more, so that every row is in it ([`sam2_pipeline/README.md`](../sam2_pipeline/README.md#4-the-leaderboard), step 4). Three things follow.
 
 **Write the round up.** [`results/README.md`](../results/README.md#after-a-new-leaderboard), "After a new leaderboard": two commands draw the figures and write the tables of the results page from the new leaderboard, and a third publishes the page and the leaderboard from the HPCC.
 
@@ -124,6 +162,25 @@ When `squeue --me` lists none of the jobs any more, the round is done and `data/
 - **YOLO26, YOLO11:** nothing to copy. `model/best.pt` stays the WGISD model: the leaderboard calls it `· trained on WGISD`, and the next round starts from it. A YOLO fine-tuned on our clips stays in `data/runs/` and counts a video when it is named, with `--model` in its own pipeline (step 4 of its README) or `--detector` in the SAM 2.1 pipeline (step 5 of its README).
 
 Then fill in the table of that `model/` folder's README, which also has the block that puts a SAM model on the round's release for the team.
+
+**Free the space.** What a round leaves in your clone:
+
+| Where | What | Size |
+|---|---|---|
+| `data/runs/sam3_<name>/`, `data/runs/sam3_1_<name>/` | Meta's trainer for SAM 3 and SAM 3.1: its checkpoint, its logs and the copy of our clips it trained on | about 10 GB each |
+| `sam3_pipeline/model/sam3_<name>.pt`, `sam3_1_pipeline/model/sam3_1_<name>.pt` | The fine-tuned SAM 3 and SAM 3.1 | 3.5 GB each |
+| `data/runs/<name>/` | The SAM 2.1 training: its checkpoint and logs | about 1 GB |
+| `data/models/sam2.1_base_plus_<name>.pt` | The fine-tuned SAM 2.1 | 0.3 GB |
+| `data/runs/yolo26_<name>/`, `data/runs/yolo11_<name>/` | Each fine-tuned YOLO, with the copy of our clips it trained on | 0.4 GB each |
+
+Once the round is scored, the two trainer folders can go. The models stay in the `model/` folders, each with its `.json` recipe:
+
+```bash
+cd ~/Capstone-MSU_Fruit
+rm -rf data/runs/sam3_grapes_v1 data/runs/sam3_1_grapes_v1
+```
+
+That frees 20 GB. A training whose folder is gone cannot be continued or merged again.
 
 ## 5. Count the clusters in every video
 
@@ -173,12 +230,28 @@ tail -n 20 "$(ls -t ~/Capstone-MSU_Fruit/*_pipeline/*.out | head -1)"
 
 Each pipeline's logs are in its own folder, named `<job name>-<job id>.out`: `fruit-…` in `sam2_pipeline`, `sam3-…`, `sam3_1-…`, `yolo26-…`, `yolo11-…` in theirs.
 
+How today's jobs ended:
+
+```bash
+sacct -X --format=JobID,JobName,State,Elapsed
+```
+
+`COMPLETED` is a job that did its work. `TIMEOUT` ran out of its hours and `FAILED` stopped on an error: in both cases the end of the job's log says where it was.
+
 ## One pipeline at a time
 
 Each pipeline's README has its own steps as blocks to paste: [SAM 2.1](../sam2_pipeline/README.md), [SAM 3](../sam3_pipeline/README.md), [SAM 3.1](../sam3_1_pipeline/README.md), [YOLO26](../yolo26_pipeline/README.md), [YOLO11](../yolo11_pipeline/README.md). They use two kinds of command:
 
 - **In the terminal**, for what takes a few minutes: `source hpcc/activate.sh` in the pipeline's folder, then the command. A process on a development node gets two hours of CPU time; the activate scripts keep a program to 8 CPU threads so that this lasts.
 - **As a batch job**, for training and for whole folders of video: `sbatch hpcc/run.sb …` from the pipeline's folder.
+
+The development node's four GPUs are shared with everyone who is logged in, and a command in the terminal starts on the first one. When that one is full of another person's program, the command stops with `CUDA out of memory`. This line picks the GPU with the most free memory for every command that follows in the same terminal:
+
+```bash
+export CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits | sort -t, -k2 -nr | head -n 1 | cut -d, -f1)
+```
+
+A batch job gets a GPU of its own. Before an `sbatch` line in a terminal where the line above was used: `unset CUDA_VISIBLE_DEVICES`.
 
 ## Getting a better model
 
@@ -315,6 +388,11 @@ A new model gets a folder of its own and an environment of its own. Nothing chan
 | `-bash: dev-amd24-h200: command not found` | It needs `ssh` in front: `ssh dev-amd24-h200`. |
 | `Unable to open file hpcc/run.sb`, or `can't open file …/train.py` | The wrong folder. Every block starts with the `cd` line it needs; paste the whole block. |
 | `Killed` in the middle of a run in the terminal | The process used up its two hours of CPU time. Start from `source hpcc/activate.sh` in the pipeline's folder, which limits the CPU threads, or submit the run as a batch job. |
+| Several jobs of a round say `FAILED` in `sacct` after running for a while, a job after them fails in 0 seconds, and `quota` shows `home` at 100% or more | The home folder filled up and the trainings stopped while saving. Free space first ([step 4](#4-fine-tune-every-model-and-score-them-all), "Free the space": the trainer folders of earlier rounds). Then remove what the stopped trainings left, `rm -rf` with each one's folder from the table there: a checkpoint saved on a full disk may be incomplete, and a YOLO training that was cut off is not continued. Then `bash hpcc/run_all.sh` with the same name again. |
+| `CUDA out of memory` in the terminal for a command that ran before, in a message that names another process with many GiB `in use` | Another person's program fills that GPU of the development node. [One pipeline at a time](#one-pipeline-at-a-time) has the line that picks the GPU with the most free memory. Then paste the block again. |
+| `✗ …: FileNotFoundError: … needs one PNG per frame` in the leaderboard's output, and that model has no row | The model's masks do not cover every val clip: clips were marked done after the masks were written. [Step 4](#4-fine-tune-every-model-and-score-them-all), "Rows the chain does not make", writes them again. |
+| `(… earlier row(s) were scored on a different set of clips or labels and were dropped)` | A val clip was marked done, or its labels changed, since those rows were scored, and rows scored on different clips are never shown together. The leaderboard scores every model again by itself. The SAM 3 and SAM 3.1 rows come back once their masks cover the new clips (the row above). |
+| A detector's row is named `YOLO-seg → fine-tuned on our clips (…)`, or `python fruit.py boxes` lists it with fewer epochs than the 100 it was asked for | Its training was cut off, and a later job with the same name kept the unfinished `weights/best.pt`. Delete the run, `rm -rf data/runs/yolo26_grapes_v1`, and train it again from `sam2_pipeline/`: `sbatch --time=02:00:00 hpcc/run.sb train-detector --base ../yolo26_pipeline/model/best.pt --epochs 100 --name yolo26_grapes_v1`. |
 | A job stays `PD` for a long time | Jobs that ask for more than 4 hours wait much longer. The scripts here ask for 4 hours or less; a job that runs out of time continues when it is submitted again. |
 | `The HPCC's conda (the Miniforge3 module) does not load here` on a development node, or `conda` stops with `No module named …` before anything of ours runs | Check the cluster's own conda: `(module purge; module load Miniforge3; conda --version)`. If that fails too, it is the HPCC, not your setup: try later, or write to ICER through <https://contact.icer.msu.edu>. |
 | `NOT built: the environment of …` at the end of the setup | The lines under that folder's `=== Step` say why. Then, in that folder on a development node: `bash hpcc/setup_env.sh`. The other environments are ready. |

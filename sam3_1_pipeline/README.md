@@ -53,7 +53,7 @@ cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
 sbatch --time=04:00:00 hpcc/run.sb finetune.py --run grapes_v1
 ```
 
-One batch job: about 40 minutes for a few labelled clips, about 70 minutes for 30. To see how far it is (the first number in brackets is the epoch, 0 to 19):
+One batch job: about 40 minutes for a few labelled clips, about 70 minutes for 30, about 2 hours 45 minutes for 80. It keeps about 10 GB in `../data/runs/sam3_1_grapes_v1/`, so look at `quota` first when your home folder is nearly full; [`../hpcc/README.md`](../hpcc/README.md#4-fine-tune-every-model-and-score-them-all), step 4, "Free the space", says when that folder can go. To see how far the job is (the first number in brackets is the epoch, 0 to 19):
 
 ```bash
 cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
@@ -75,6 +75,8 @@ bash --login hpcc/run.sb evaluate
 ```
 
 Its row is `SAM 3.1 · text 'grape cluster' → fine-tuned on our clips (grapes_v1)`. From now on `run.py` uses the fine-tuned model, the newest file in `model/`, so step 1 counts with it; `--checkpoint release` after the command goes back to Meta's weights. A run name is trained once: after labelling more clips, use a new name such as `grapes_v2`.
+
+After val clips have been added, the leaderboard needs the masks of an earlier round's model again, or it leaves that model out. They come from the same block with the model's file named: `python run.py clips --checkpoint model/sam3_1_grapes_v1.pt`.
 
 ## Reference
 
@@ -151,7 +153,7 @@ The commands are then the ones above without the `source hpcc/activate.sh` and `
 | `401` / `GatedRepoError` on download | Access to `facebook/sam3.1` not approved yet, or `hf auth login` not done on this machine. |
 | `Killed` in the middle of a run in the terminal | The process used up the two hours of CPU time it gets on a development node. Submit the run as a batch job: `sbatch --time=04:00:00 hpcc/run.sb` and then the command without `python`. |
 | `the model was following 256 objects, as many as --max-objects lets it, and left new ones out` at the end of a video | The count of that video is too low, so it has no total. Run the same command again with a higher limit at its end, `--max-objects 512`: in a folder, only the videos without a total are counted. |
-| `CUDA out of memory` | `run.py video` as a batch job: ask for an H200, `--gpus=h200:1` after `sbatch`, as in step 1. Else lower `--max-objects` or shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
+| `CUDA out of memory` | In the terminal, in a message that names another process with many GiB `in use`: that GPU of the development node is full of another person's program, and [`../hpcc/README.md`](../hpcc/README.md#one-pipeline-at-a-time), "One pipeline at a time", has the line that picks a free one. `run.py video` as a batch job: ask for an H200, `--gpus=h200:1` after `sbatch`, as in step 1. Else lower `--max-objects` or shorten `--seconds`. `finetune.py`: `--resolution 768`, or a bigger GPU. |
 | `No module named sam3.train`, `psutil`, `einops`, `pycocotools` or `pkg_resources` | `python -m pip install -r requirements.txt`: it holds the `[train]` extra and the packages `sam3` imports without declaring them. |
 | The fine-tuning job fails with `training stops` after `matrix contains invalid numeric entries` or `Loss is nan` | On more than 20 training steps the model's output or the loss was not finite, or the weights themselves are no longer finite; the line with `training stops` says which. The last finished epoch is saved: make the model from it with `python finetune.py --run grapes_v1 --merge-only ../data/runs/sam3_1_grapes_v1/checkpoints/checkpoint.pt`. |
 | `No detector weights matched` after training | The trained checkpoint is kept in `../data/runs/sam3_1_<run>/checkpoints/`; open an issue with the first lines of `unmatched_tensors` from the `.json`. |

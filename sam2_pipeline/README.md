@@ -73,12 +73,21 @@ cd ~/Capstone-MSU_Fruit/sam2_pipeline
 bash --login hpcc/run.sb evaluate
 ```
 
-A few minutes, in the terminal. It scores every model on the labelled val clips, prints two tables and saves them as `data/results/leaderboard_val.csv`:
+A few minutes in the terminal for a handful of models and clips. It scores every model on the labelled val clips, prints two tables and saves them as `data/results/leaderboard_val.csv`:
 
 - **Prompted** (SAM 2.1): shown each cluster once by a box or a click, must follow it. Headline **J&F** (0–100).
 - **Automatic** (YOLO26, YOLO11, YOLOE, detector → SAM 2.1, SAM 3, SAM 3.1, detector → SAM 3): gets only pixels. Headline **F1** at IoU 0.5, plus precision, recall, count error, tracks found vs true.
 
 Row names say what each model is: `· pretrained`, `· trained on WGISD`, `· zero-shot`, or `→ fine-tuned on our clips (<run>)`. SAM 3 and SAM 3.1 get their rows from step 2 of their own READMEs, detector → SAM 3 from step 4 of the [SAM 3 README](../sam3_pipeline/README.md#4-yolo-finds-the-clusters-sam-3-follows-them).
+
+Every model is run again each time, so the time grows with the models and the val clips: the models of three training rounds on 33 val clips take a little over an hour. From about half an hour on, submit it as a batch job, which a closed terminal does not stop:
+
+```bash
+cd ~/Capstone-MSU_Fruit/sam2_pipeline
+sbatch hpcc/run.sb evaluate
+```
+
+When `squeue --me` no longer lists the job, the two tables are at the end of its log, the newest `fruit-….out` in this folder.
 
 ### 5. Count the clusters in a video
 
@@ -203,6 +212,7 @@ COCO or YOLO outlines are used as drawn. Box-only labels get a SAM 2.1 mask and 
 | `cannot find videos/…` | The path is under `data/videos/`: `python fruit.py status` lists every video with its path. |
 | `Killed` in the middle of a run in the terminal | The process used up its two hours of CPU time on the development node. Submit the run as a batch job: the same line with `sbatch` in place of `bash --login`. |
 | Job log: weights download fails | Compute nodes may be offline. On a development node: `python fruit.py download --sizes base_plus`. |
+| `✗ …: FileNotFoundError: … needs one PNG per frame` in the leaderboard's output | That SAM 3 or SAM 3.1 model has no masks for a val clip that was marked done later. [`../hpcc/README.md`](../hpcc/README.md#4-fine-tune-every-model-and-score-them-all), step 4, "Rows the chain does not make", writes them again. |
 | `CUDA out of memory` while scoring | Smaller SAM 2.1 (`size:` in `configs/lineup.yaml`), or a bigger GPU than the A100 the job asks for (`sbatch --gpus=h200:1 …`). |
 | `setup_env.sh` fails at `pip install torch` | Run it on a development node. If its final check fails on a GPU node, ask ICER which CUDA version the drivers support, `pip uninstall -y torch torchvision`, change `cu126` in the script, re-run. |
 | Labelling screen blank in Colab | Runtime ▸ Restart session, Run all. In OnDemand, use JupyterLab. |
