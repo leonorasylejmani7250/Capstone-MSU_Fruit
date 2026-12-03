@@ -295,6 +295,8 @@ def precision_recall(rows: list[dict], rounds: Rounds):
             if math.dist(before, after) >= ROOM:
                 ax.annotate("", xy=after, xytext=before, arrowprops=arrow)
     for m in models:
+        # where two marks fall on the same spot, a circle lies on a square and a square
+        # on a triangle, so that both show
         ax.scatter(
             m["recall"],
             m["precision"],
@@ -303,7 +305,7 @@ def precision_recall(rows: list[dict], rounds: Rounds):
             color=blue(rounds, m["run"]),
             edgecolors=SURFACE,
             linewidths=1.5,
-            zorder=3,
+            zorder=5 - list(SHAPES).index(m["what"]),
             clip_on=False,
         )
     best = models[0]
