@@ -174,6 +174,8 @@ To add a model, add an entry under `models:` in `configs/lineup.yaml`. Paths are
 
 A `folder` entry is how a model that runs in another program is scored: one PNG per frame in `<path>/<clip>/`, named like the frames (`00000.png` for `00000.jpg`), with pixel value = cluster number (the same number for one cluster from frame to frame) and 0 = background. SAM 3 and SAM 3.1 write such folders.
 
+[`../ADDING_A_MODEL.md`](../ADDING_A_MODEL.md) has the whole way for a new model, from its environment to its place in the guides.
+
 ### Labels made elsewhere
 
 Roboflow, CVAT, Label Studio or YOLO exports, with the path of your export in place of `export/…`:

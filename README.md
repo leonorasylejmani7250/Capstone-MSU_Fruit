@@ -11,6 +11,7 @@ CMSE 495 (Michigan State University) capstone with National Grape and MSU AgBioR
 | Install and run on the MSU HPCC | [`hpcc/README.md`](hpcc/README.md), five steps |
 | Install on a laptop, with a demo | [`sam2_pipeline/INSTALL.md`](sam2_pipeline/INSTALL.md), [`yolo26_pipeline/INSTALL.md`](yolo26_pipeline/INSTALL.md), [`yolo11_pipeline/INSTALL.md`](yolo11_pipeline/INSTALL.md) |
 | The labelling guide | [`LABELLING.md`](LABELLING.md) |
+| How to add a model | [`ADDING_A_MODEL.md`](ADDING_A_MODEL.md) |
 | The code of each model | One folder per model: [The pipelines](#the-pipelines) |
 | The models | Each pipeline's `model/` folder: its README lists the models the team ships, how each was trained and where to download it. The YOLO models are in git; the fine-tuned SAM 3 models are on the [releases](https://github.com/leonorasylejmani7250/Capstone-MSU_Fruit/releases) of their training rounds |
 | Every guide as one file, and what makes a result reproducible | [`reproducibility/`](reproducibility/README.md) |
@@ -33,7 +34,7 @@ Two results come out, both in `data/results/`: `leaderboard_val.csv` (how good e
 
 ## The pipelines
 
-One folder and one environment per model, one shared `data/` folder. Each folder's README has that pipeline's own steps for the HPCC, as blocks to paste. A new model is added the same way: [`hpcc/README.md`, "Adding a model"](hpcc/README.md#adding-a-model).
+One folder and one environment per model, one shared `data/` folder. Each folder's README has that pipeline's own steps for the HPCC, as blocks to paste. A new model is added beside them: [`ADDING_A_MODEL.md`](ADDING_A_MODEL.md).
 
 | Pipeline | What it does | On a laptop |
 |---|---|---|
@@ -50,6 +51,7 @@ One folder and one environment per model, one shared `data/` folder. Each folder
 ```
 Capstone-MSU_Fruit/
 ├── LABELLING.md       how to label clips
+├── ADDING_A_MODEL.md  how to add a model
 ├── data/              everything the pipelines read and write (data/README.md)
 │   ├── get_wgisd.py   fetches the public WGISD grape dataset into wgisd/ (not in git)
 │   ├── wgisd_yolo/    WGISD as YOLO labels, with the 27 test photos (in git)

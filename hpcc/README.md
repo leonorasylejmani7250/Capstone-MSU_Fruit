@@ -276,7 +276,7 @@ A batch job gets a GPU of its own. Before an `sbatch` line in a terminal where t
 | 7 | `yolo26_pipeline/hpcc/setup_env.sh` | The same for `~/envs/fruit_yolo26`. |
 | 8 | `data/get_wgisd.py` | Fetches the public WGISD dataset into the shared folder when it is not complete there, checks every file, and copies the YOLO training photos into `data/wgisd_yolo/images/`. |
 
-- **Steps 2 to 7 are every folder of the repository that has `hpcc/setup_env.sh`**: SAM 2.1 first, the others in the order of their names. A folder added later is built the same way ([Adding a model](#adding-a-model)).
+- **Steps 2 to 7 are every folder of the repository that has `hpcc/setup_env.sh`**: SAM 2.1 first, the others in the order of their names. A folder added later is built the same way ([`ADDING_A_MODEL.md`](../ADDING_A_MODEL.md#1-the-folder-and-the-environment), step 1).
 - **Before step 1** the script checks that the HPCC's conda loads. When it does not, it stops there and nothing has been changed.
 - **When step 1 fails**, the script stops.
 - **When an environment cannot be built**, the script goes on with the others, names the one that failed in its last lines and ends without `Next: LABELLING.md`. That environment's `setup_env.sh` can be run again by itself.
@@ -361,24 +361,13 @@ Every folder with an environment has the same files, named here as they are insi
 | The Python version | `python=3.12` in `setup_env.sh` | Delete the environment's folder, then run `setup_env.sh` again. |
 | Where the SAM 2.1 environment is kept | `ENV_DIR` in `sam2_pipeline/hpcc/config.sh` | Run `setup_env.sh` again, delete the old folder, and give the new path in the Jupyter form ([`LABELLING.md`](../LABELLING.md), step 1). |
 | Where another environment is kept | The default path in its `setup_env.sh`, `activate.sh` and `run.sb`, and where `hpcc/run_all.sh` and `hpcc/count_rows.sh` name it | Run `setup_env.sh` again, then delete the old folder. |
-| An environment for a new model | The new folder's `requirements.txt` and `hpcc/setup_env.sh` ([Adding a model](#adding-a-model)) | `bash hpcc/setup.sh` finds the folder and builds its environment with the others. |
+| An environment for a new model | The new folder's `requirements.txt` and `hpcc/setup_env.sh` ([`ADDING_A_MODEL.md`](../ADDING_A_MODEL.md#1-the-folder-and-the-environment), step 1) | `bash hpcc/setup.sh` finds the folder and builds its environment with the others. |
 | The team's shared folder | The `SHARED` line of `hpcc/share_data.sh` | In each clone: remove the links `data/videos`, `data/dataset` and `data/wgisd`, then `bash hpcc/share_data.sh`. |
 | An environment that no longer works | Nothing | Delete its folder, then run `setup_env.sh` again. |
 
 ## Adding a model
 
-A new model gets a folder of its own and an environment of its own. Nothing changes in another model's folder or environment, and `hpcc/setup.sh`, the leaderboard and the results page find the new model by themselves.
-
-1. **The folder.** `<name>_pipeline/` beside the others: the model's code, a `requirements.txt`, a `model/` folder for the weights it ships, and a README with its steps as blocks to paste. It reads and writes in `data/` like every pipeline ([`data/README.md`](../data/README.md)).
-2. **The environment.** Copy `hpcc/setup_env.sh`, `hpcc/activate.sh` and `hpcc/run.sb` from `sam3_pipeline/` and change the names, the check at the end of `setup_env.sh` and what the job asks for. The environment is `~/envs/fruit_<name>`. `bash hpcc/setup.sh` builds one for every folder that has `hpcc/setup_env.sh`.
-3. **The leaderboard.** Write what the model draws on the labelled val clips into a folder `data/predictions/<any name>/`:
-   - `<clip>/<frame>.png` for every frame of every val clip, named like the frame in `data/dataset/JPEGImages/<clip>/`. A pixel's value is the number of the cluster it belongs to, 0 where there is none, and a cluster keeps its number through the clip.
-   - `recipe.json`, in which `"row"` is the model's name on the leaderboard.
-
-   The val clips are the entries of `data/dataset/clips.json` with `"split": "val"` and `"status": "done"`. The leaderboard ([`sam2_pipeline/README.md`](../sam2_pipeline/README.md#4-the-leaderboard), step 4) then scores the folder like every other model, and the model itself only ever runs in its own environment. `cmd_clips` and `write_recipe` in `sam3_pipeline/run.py` write such a folder. A weights file that Ultralytics can open can be named in `sam2_pipeline/configs/lineup.yaml` instead, which runs it in the SAM 2.1 environment ([`sam2_pipeline/README.md`](../sam2_pipeline/README.md#scoring-any-model), "Scoring any model").
-4. **The row's name.** The results page reads what a model is from its name ([`results/README.md`](../results/README.md)): `<model> · … · zero-shot` or `<model> · … · pretrained` for a model as it was released, `<model> · … → fine-tuned on our clips (<run name>)` for one trained on our clips, `<detector> → <model> …` for a detector in front of a model.
-5. **The two scripts that run every model.** `hpcc/run_all.sh` and `hpcc/count_rows.sh` name each pipeline's jobs. Add the new model's jobs beside the SAM 3 ones, which are the pattern: skipped when the environment is missing, submitted from the model's folder through its `hpcc/run.sb`, and in `run_all.sh` added to `DEPS`, so that the leaderboard waits for them. A whole video's count is one line in `data/results/cluster_counts.csv`, with the columns `video`, `model`, `clusters`, `seconds`, `pipeline` and `written`.
-6. **The guides.** A row in "The pipelines" of the [root README](../README.md) and in the tables of [The environments](#the-environments) and [What `setup.sh` does](#what-setupsh-does).
+[`ADDING_A_MODEL.md`](../ADDING_A_MODEL.md) has the three ways to add one: weights that Ultralytics opens take one command, a model in Python takes one class, and any other model gets a folder and an environment of its own, as SAM 3 has, with no change in another model's.
 
 ## If something goes wrong
 

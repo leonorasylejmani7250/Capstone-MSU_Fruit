@@ -36,6 +36,7 @@ GUIDES = [
     ("sam3_1_pipeline/README.md", "SAM 3.1 pipeline", "sam-31-pipeline", True),
     ("yolo26_pipeline/README.md", "YOLO26 pipeline", "yolo26-pipeline", True),
     ("yolo11_pipeline/README.md", "YOLO11 pipeline", "yolo11-pipeline", True),
+    ("ADDING_A_MODEL.md", "How to add a model", "how-to-add-a-model", False),
 ]
 PATHS = [path for path, *_ in GUIDES]
 ANCHORS = {path: anchor for path, _, anchor, _ in GUIDES}
@@ -98,7 +99,11 @@ def section(text: str, guide: str) -> str:
 def build(commit: str) -> str:
     """The whole file, from the guides as they are in a commit."""
     short = git("rev-parse", "--short=7", commit).strip()
-    jumps = ", ".join(f"[{title[:-9]}](#{ANCHORS[p]})" for p, title, *_ in GUIDES[2:])
+    jumps = ", ".join(
+        f"[{title[:-9]}](#{ANCHORS[path]})"
+        for path, title, _, pipeline in GUIDES
+        if pipeline
+    )
     parts = [
         "# MSU FRUIT: HPCC instructions, labelling guide and pipeline guide",
         f"The guides on `main` of [Capstone-MSU_Fruit]({ON_GITHUB}) (commit `{short}`)"
@@ -108,6 +113,8 @@ def build(commit: str) -> str:
         " HPCC, from logging in to the cluster counts",
         "2. [Labelling guide](#labelling-guide)",
         f"3. The pipelines, one at a time: {jumps}",
+        "4. [How to add a model](#how-to-add-a-model): a new model on the leaderboard,"
+        " beside these",
         "",
         "A link from one of these guides to another jumps inside this file. Links to"
         " the guides that are not in it (`data/README.md`, the laptop `INSTALL.md`"

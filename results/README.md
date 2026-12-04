@@ -49,7 +49,7 @@ The round's fine-tuned models go on the same release, each from its own folder: 
 - **A round is shown with the lines the table has for it.** Every line of the table is scored on the same val clips. After val clips were added, the SAM 3 and SAM 3.1 models of the earlier rounds are scored again only once their masks cover the new clips ([`../hpcc/README.md`](../hpcc/README.md#4-fine-tune-every-model-and-score-them-all), step 4, "Rows the chain does not make"); until then those rounds lack these models.
 - **Other rounds:** `python make_figures.py --rounds grapes_v1 grapes_v3`, one to three names with the earliest first, and the same for `make_tables.py`. One name shows that round alone.
 - **Another table:** `python make_figures.py ../data/results/leaderboard_val.csv` reads it without copying it here, and the same for `make_tables.py`.
-- **A new model** needs no change in this folder when its row is named like the others ([`../hpcc/README.md`, "Adding a model"](../hpcc/README.md#adding-a-model)). A row with a name of another shape is kept under that name, as a model that was not trained on our clips, and both scripts print it.
+- **A new model** needs no change in this folder when its row is named like the others ([`../ADDING_A_MODEL.md`](../ADDING_A_MODEL.md#the-rows-name), "The row's name"). A row with a name of another shape is kept under that name, as a model that was not trained on our clips, and both scripts print it.
 
 ## The figures
 

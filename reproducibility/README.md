@@ -1,12 +1,12 @@
 # reproducibility/ — every guide as one file
 
-[`MSU_FRUIT_all_guides.md`](MSU_FRUIT_all_guides.md) is every guide in this repository as one file: the HPCC instructions, the labelling guide, and then each pipeline in turn — SAM 2.1, SAM 3, SAM 3.1, YOLO26, YOLO11. It is generated from the guides on `main`, and its header names the commit it was made from, so a reader can see exactly which version of the instructions they are holding. A link from one guide to another jumps inside the file; links to guides that are not in it (`data/README.md`, the laptop `INSTALL.md` files, the `model/` READMEs) open on GitHub.
+[`MSU_FRUIT_all_guides.md`](MSU_FRUIT_all_guides.md) is every guide in this repository as one file: the HPCC instructions, the labelling guide, then each pipeline in turn — SAM 2.1, SAM 3, SAM 3.1, YOLO26, YOLO11 — and last how to add a model. It is generated from the guides on `main`, and its header names the commit it was made from, so a reader can see exactly which version of the instructions they are holding. A link from one guide to another jumps inside the file; links to guides that are not in it (`data/README.md`, the laptop `INSTALL.md` files, the `model/` READMEs) open on GitHub.
 
 It is what to hand in, print, or send to someone who needs the whole method in one document rather than a tour of the repository. Everything in it is also in the repository, in the folder each guide came from — when the two disagree, the repository is right and the file is the older copy.
 
 ## After changing a guide
 
-The file is built from `hpcc/README.md`, `LABELLING.md` and the five pipeline READMEs. After a change to one of them, commit the change, then build the file again and commit it:
+The file is built from `hpcc/README.md`, `LABELLING.md`, the five pipeline READMEs and `ADDING_A_MODEL.md`. After a change to one of them, commit the change, then build the file again and commit it:
 
 ```bash
 cd ~/Capstone-MSU_Fruit/results
