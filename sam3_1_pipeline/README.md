@@ -29,7 +29,7 @@ cd ~/Capstone-MSU_Fruit/sam3_1_pipeline
 sbatch --gpus=h200:1 --time=04:00:00 hpcc/run.sb run.py video ../data/videos/2026/Grape--DJIOsmo
 ```
 
-The job asks for an H200: on a video the model used up to 72 GB of GPU memory on our rows, more than an A100 (40 GB) has.
+The job asks for an H200: on a video the model used up to 72 GB of GPU memory on our rows, more than an A100 (40 GB) has. All 36 of our videos took about 1 hour 15 minutes.
 
 ### 2. Score the released model on our labelled clips
 

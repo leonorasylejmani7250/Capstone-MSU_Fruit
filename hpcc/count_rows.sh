@@ -78,12 +78,11 @@ for name in sam3 sam3_1; do
             "(${name}_pipeline/hpcc/setup_env.sh)"
         continue
     fi
-    # SAM 3.1 on a video needs more GPU memory than an A100 has (up to 72 GB on our
-    # rows), so its job asks for an H200.
-    gpu=()
-    [ "$name" = sam3_1 ] && gpu=(--gpus=h200:1)
-    J=$(submit "$REPO/${name}_pipeline" "${gpu[@]}" --time=04:00:00 hpcc/run.sb run.py \
-        video "$VIDEOS")
+    # On a video these two models need as much GPU memory as an A100 has or more (up
+    # to 40 GB for SAM 3 and 72 GB for SAM 3.1 on our rows), so their jobs ask for an
+    # H200.
+    J=$(submit "$REPO/${name}_pipeline" --gpus=h200:1 --time=04:00:00 hpcc/run.sb \
+        run.py video "$VIDEOS")
     echo "job $J: $label  text prompt \"grape cluster\""
     DEPS="$DEPS:$J"
 done

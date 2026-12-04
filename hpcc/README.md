@@ -189,7 +189,7 @@ cd ~/Capstone-MSU_Fruit
 bash hpcc/count_rows.sh
 ```
 
-It submits the batch jobs, prints one line per job and returns at once: one job per pipeline, each with 4 hours, and one that writes the table when they have ended. The SAM 3.1 job asks for an H200, because on a video that model needs more GPU memory than an A100 has.
+It submits the batch jobs, prints one line per job and returns at once: one job per pipeline, each with 4 hours, and one that writes the table when they have ended. The SAM 3 and SAM 3.1 jobs ask for an H200, because on a video those models need as much GPU memory as an A100 has or more. Each of the two counted our 36 videos in under an hour and a half.
 
 One folder under `data/videos`, or one video:
 
