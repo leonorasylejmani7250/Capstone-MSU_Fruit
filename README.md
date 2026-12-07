@@ -2,10 +2,17 @@
 
 CMSE 495 (Michigan State University) capstone with National Grape and MSU AgBioResearch: a computer-vision pipeline that finds, outlines, follows and counts grape clusters in GoPro, phone and drone video of vineyards.
 
+## Final video
+
+[![MSU_FruitVision-CMSE495_Final_Video on YouTube](https://img.youtube.com/vi/DCOlZ7SYWPY/maxresdefault.jpg)](https://youtu.be/DCOlZ7SYWPY)
+
+[MSU_FruitVision-CMSE495_Final_Video](https://youtu.be/DCOlZ7SYWPY) on YouTube, ten minutes.
+
 ## Where each deliverable is
 
 | Deliverable | Where |
 |---|---|
+| The final video | [MSU_FruitVision-CMSE495_Final_Video](https://youtu.be/DCOlZ7SYWPY) on YouTube, ten minutes |
 | The results, explained, with a figure for each part | [`results/RESULTS.md`](results/RESULTS.md): the leaderboard of the latest training round, with the three rounds side by side |
 | How each figure and table of the results is made | [`results/README.md`](results/README.md): two commands make them from `results/leaderboard_val.csv` |
 | Install and run on the MSU HPCC | [`hpcc/README.md`](hpcc/README.md), five steps |
